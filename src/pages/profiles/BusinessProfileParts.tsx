@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { AlertTriangle, ExternalLink, FileText, ImageOff } from 'lucide-react';
+import { AlertTriangle, ExternalLink, FileText, ImageOff, type LucideIcon } from 'lucide-react';
 import { toApiError } from '@/api/errors';
 import { filesApi } from '@/api/notifications.api';
 import { ACCOUNT_STATUS_LABEL, VERIFICATION_LABEL, type VerificationStatus } from '@/api/profiles.api';
@@ -136,10 +136,33 @@ export function MapLink({ lat, lng }: { lat: number | null | undefined; lng: num
 }
 
 /** A titled block of the profile. */
-export function Section({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
+export function Section({
+  title,
+  children,
+  className,
+  icon: Icon,
+  description,
+}: {
+  title: string;
+  children: ReactNode;
+  className?: string;
+  /** Small icon before the title. */
+  icon?: LucideIcon;
+  description?: string;
+}) {
   return (
-    <section aria-label={title} className={cn('rounded-xl border border-slate-200 p-4', className)}>
-      <h3 className="mb-3 text-sm font-semibold text-slate-900">{title}</h3>
+    <section aria-label={title} className={cn('rounded-xl border border-slate-200 bg-white p-4 shadow-xs', className)}>
+      <div className="mb-3 flex items-center gap-2.5 border-b border-slate-100 pb-2.5">
+        {Icon && (
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 ring-1 ring-brand-100">
+            <Icon className="size-4" aria-hidden />
+          </span>
+        )}
+        <div className="min-w-0">
+          <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+          {description && <p className="text-xs text-slate-500">{description}</p>}
+        </div>
+      </div>
       {children}
     </section>
   );

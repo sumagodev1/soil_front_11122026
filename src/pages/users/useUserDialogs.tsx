@@ -7,12 +7,12 @@ import { AssignRolesModal } from './AssignRolesModal';
 import { ResetPasswordModal } from './ResetPasswordModal';
 import { UserFormModal } from './UserFormModal';
 
-type Dialog = { kind: 'create' } | { kind: 'edit' | 'roles' | 'reset' | 'unlock' | 'delete' | 'restore'; user: User } | null;
+type Dialog = { kind: 'create' } | { kind: 'edit' | 'roles' | 'reset' | 'unlock' | 'delete'; user: User } | null;
 
 /**
  * All user dialogs in one place, shared by the list and the detail page.
  * `onChanged(user)` receives the saved user, or null when the user left the current view
- * (deleted / restored).
+ * (deleted).
  */
 export function useUserDialogs(onChanged: (user: User | null) => void) {
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -56,34 +56,14 @@ export function useUserDialogs(onChanged: (user: User | null) => void) {
         message={
           target && (
             <>
-              Delete <strong>{fullName(target)}</strong> ({target.email})? They are signed out immediately and can no longer sign in. The
-              account can be restored later from the <em>Deleted</em> tab.
+              Delete <strong>{fullName(target)}</strong> ({target.email})? They are signed out immediately, can no longer sign in and no
+              longer appear in the user list.
             </>
           )
         }
         onConfirm={async () => {
           await usersApi.remove(target!.id);
           toast.success(`${fullName(target!)} deleted`);
-          onChanged(null);
-        }}
-      />
-      <ConfirmDialog
-        open={dialog?.kind === 'restore'}
-        onClose={close}
-        tone="primary"
-        title="Restore user"
-        confirmLabel="Restore"
-        message={
-          target && (
-            <>
-              Restore <strong>{fullName(target)}</strong>? Their previous roles come back with the account. The account stays{' '}
-              <strong>inactive</strong> until you activate it.
-            </>
-          )
-        }
-        onConfirm={async () => {
-          await usersApi.restore(target!.id);
-          toast.success(`${fullName(target!)} restored`);
           onChanged(null);
         }}
       />

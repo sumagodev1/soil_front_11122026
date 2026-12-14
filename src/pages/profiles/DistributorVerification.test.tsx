@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ApiError } from '@/api/errors';
@@ -302,8 +302,8 @@ describe('<DistributorVerificationPage>', () => {
     renderAt(<DistributorVerificationPage />, '/?tab=changes');
     expect(await screen.findByText('Firm name, Village, Map pin')).toBeInTheDocument();
     expect(crList).toHaveBeenCalledWith(expect.objectContaining({ status: 'PENDING' }), expect.anything());
-    await user.click(screen.getByRole('button', { name: 'Actions for the request of Green Agro' }));
-    await user.click(await screen.findByRole('menuitem', { name: /Review/ }));
+    const actions = await screen.findByRole('group', { name: 'Actions for the request of Green Agro' });
+    await user.click(within(actions).getByRole('button', { name: 'Review' }));
     const dialog = await screen.findByRole('dialog');
     expect(
       within(dialog)
@@ -410,13 +410,13 @@ describe('<DistributorVerificationPage>', () => {
     renderAt(<DistributorVerificationPage />);
     await user.click(await screen.findByText('Green Agro'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Actions for Green Agro' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Actions for Green Agro' })).not.toBeInTheDocument();
     expect(get).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('tab', { name: 'Change requests' }));
     await user.click(await screen.findByText('Firm name, Village, Map pin'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Actions for the request of Green Agro' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Actions for the request of Green Agro' })).not.toBeInTheDocument();
   });
 
   it('ignores a late profile answer for a row selected earlier', async () => {
@@ -458,8 +458,8 @@ describe('<DistributorsPage> business profile actions', () => {
   it('corrects the business profile, sending only the changed fields', async () => {
     const user = userEvent.setup();
     renderAt(<DistributorsPage />);
-    await user.click(await screen.findByRole('button', { name: 'Actions for Green Agro' }));
-    await user.click(await screen.findByRole('menuitem', { name: /Correct business profile/ }));
+    const actions = await screen.findByRole('group', { name: 'Actions for Green Agro' });
+    await user.click(within(actions).getByRole('button', { name: 'Correct business profile' }));
     const dialog = await screen.findByRole('dialog');
     const family = await within(dialog).findByLabelText('Family mobile');
     await user.clear(family);
@@ -488,8 +488,8 @@ describe('<DistributorsPage> business profile actions', () => {
     });
     const user = userEvent.setup();
     renderAt(<DistributorsPage />);
-    await user.click(await screen.findByRole('button', { name: 'Actions for Green Agro' }));
-    await user.click(await screen.findByRole('menuitem', { name: /Correct business profile/ }));
+    const actions = await screen.findByRole('group', { name: 'Actions for Green Agro' });
+    await user.click(within(actions).getByRole('button', { name: 'Correct business profile' }));
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByDisplayValue('Branch')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: /Add office/ })).not.toBeInTheDocument();
@@ -513,8 +513,8 @@ describe('<DistributorsPage> business profile actions', () => {
     );
     const user = userEvent.setup();
     renderAt(<DistributorsPage />);
-    await user.click(await screen.findByRole('button', { name: 'Actions for Green Agro' }));
-    await user.click(await screen.findByRole('menuitem', { name: /Correct business profile/ }));
+    const actions = await screen.findByRole('group', { name: 'Actions for Green Agro' });
+    await user.click(within(actions).getByRole('button', { name: 'Correct business profile' }));
     const dialog = await screen.findByRole('dialog');
     const family = await within(dialog).findByLabelText('Family mobile');
     await user.clear(family);
@@ -537,8 +537,8 @@ describe('<DistributorsPage> business profile actions', () => {
 
   async function openCorrect(user: ReturnType<typeof userEvent.setup>) {
     renderAt(<DistributorsPage />);
-    await user.click(await screen.findByRole('button', { name: 'Actions for Green Agro' }));
-    await user.click(await screen.findByRole('menuitem', { name: /Correct business profile/ }));
+    const actions = await screen.findByRole('group', { name: 'Actions for Green Agro' });
+    await user.click(within(actions).getByRole('button', { name: 'Correct business profile' }));
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByLabelText('Family mobile');
     return dialog;
@@ -583,6 +583,33 @@ describe('<DistributorsPage> business profile actions', () => {
     expect(correct).toHaveBeenLastCalledWith('d1', { gstin: null, expectedUpdatedAt: '2026-12-05T10:00:00.000Z' });
   });
 
+  it('shows each photo once, inside its full-width upload box: the saved photo first, then the newly chosen one', async () => {
+    const user = userEvent.setup();
+    const dialog = await openCorrect(user);
+    // Saved self photo: previewed inside the box (no separate thumbnail beside it).
+    const saved = await within(dialog).findByAltText(/^Self photo.* preview$/);
+    expect(saved).toHaveAttribute('src', 'blob:x');
+    expect(saved.className).toContain('rounded-full');
+    expect(within(dialog).queryByRole('button', { name: 'Open Self photo full size' })).not.toBeInTheDocument();
+    expect(within(dialog).getAllByRole('img', { name: /Self photo/ })).toHaveLength(1);
+    // No shop photo yet: an empty drop box, no "not uploaded" thumbnail.
+    expect(within(dialog).queryByLabelText('Shop front photo: not uploaded')).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /^Shop front photo.*: drag and drop or browse$/ })).toBeInTheDocument();
+    // Choosing a new self photo replaces the preview with the local copy, still one image.
+    const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:new');
+    try {
+      await user.upload(
+        within(dialog).getByLabelText(/^Self photo/, { selector: 'input' }),
+        new File(['x'], 'me.png', { type: 'image/png' }),
+      );
+      await waitFor(() => expect(within(dialog).getByAltText(/^Self photo.* preview$/)).toHaveAttribute('src', 'blob:new'));
+      expect(within(dialog).getAllByRole('img', { name: /Self photo/ })).toHaveLength(1);
+      expect(within(dialog).getByText('me.png')).toBeInTheDocument();
+    } finally {
+      create.mockRestore();
+    }
+  });
+
   it('shows a server error keyed body.familyMobile next to the Family mobile field', async () => {
     correct.mockRejectedValueOnce(
       new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', [{ field: 'body.familyMobile', message: 'Already registered' }]),
@@ -601,8 +628,8 @@ describe('<DistributorsPage> business profile actions', () => {
   it('opens the business profile read-only for an approved Distributor and hides the actions without permission', async () => {
     const user = userEvent.setup();
     renderAt(<DistributorsPage />);
-    await user.click(await screen.findByRole('button', { name: 'Actions for Green Agro' }));
-    await user.click(await screen.findByRole('menuitem', { name: /^Business profile/ }));
+    const actions = await screen.findByRole('group', { name: 'Actions for Green Agro' });
+    await user.click(within(actions).getByRole('button', { name: 'Business profile' }));
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('MH-FERT-2021-1234')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Approve profile' })).not.toBeInTheDocument();
@@ -610,11 +637,10 @@ describe('<DistributorsPage> business profile actions', () => {
 
   it('hides Business profile / Correct without distributors:view / edit', async () => {
     perms = ['distributors:list'];
-    const user = userEvent.setup();
     renderAt(<DistributorsPage />);
-    await user.click(await screen.findByRole('button', { name: 'Actions for Green Agro' }));
-    expect(await screen.findByRole('menuitem', { name: /Areas/ })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: /Business profile/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: /Correct business profile/ })).not.toBeInTheDocument();
+    const actions = await screen.findByRole('group', { name: 'Actions for Green Agro' });
+    expect(within(actions).getByRole('button', { name: 'Areas' })).toBeInTheDocument();
+    expect(within(actions).queryByRole('button', { name: 'Business profile' })).not.toBeInTheDocument();
+    expect(within(actions).queryByRole('button', { name: 'Correct business profile' })).not.toBeInTheDocument();
   });
 });

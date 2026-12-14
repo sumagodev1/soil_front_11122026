@@ -467,6 +467,7 @@ export function TaskAudienceField({
           {canPickLocations && (
             <>
               <Select
+                searchable
                 label="Area level"
                 options={FILTER_LEVELS.map((l) => ({ value: l, label: LEVEL_NAME[l]! }))}
                 value={value.level}

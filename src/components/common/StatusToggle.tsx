@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { errorMessage } from '@/api/errors';
 import { toast } from '@/components/feedback/toast';
 import { Switch } from './Switch';
@@ -12,15 +12,33 @@ interface Props {
   readOnly?: boolean;
   disabled?: boolean;
   disabledReason?: string;
+  /** Show the "… activated / deactivated" toast (default true). Off when onToggle shows its own message or only opens a confirmation. */
+  notify?: boolean;
+  /** Text beside the switch instead of "Active" / "Inactive" (e.g. a "Suspended" badge with its reason). */
+  stateText?: ReactNode;
+  /** Accessible name of the switch instead of "Deactivate <entityLabel>" / "Activate <entityLabel>" (e.g. "Suspend Ravi"). */
+  switchLabel?: string;
 }
 
 /**
  * Active/inactive switch for a table row. The new state is shown only after the server has
  * accepted it, so the UI never claims a change that was refused.
  */
-export function StatusToggle({ active, onToggle, entityLabel, readOnly, disabled, disabledReason }: Props) {
+export function StatusToggle({
+  active,
+  onToggle,
+  entityLabel,
+  readOnly,
+  disabled,
+  disabledReason,
+  notify = true,
+  stateText,
+  switchLabel,
+}: Props) {
   const [busy, setBusy] = useState(false);
-  const text = <span className={active ? 'text-xs text-emerald-700' : 'text-xs text-slate-500'}>{active ? 'Active' : 'Inactive'}</span>;
+  const text = stateText ?? (
+    <span className={active ? 'text-xs text-emerald-700' : 'text-xs text-slate-500'}>{active ? 'Active' : 'Inactive'}</span>
+  );
   if (readOnly) {
     return (
       <span className="inline-flex items-center gap-1.5">
@@ -33,7 +51,7 @@ export function StatusToggle({ active, onToggle, entityLabel, readOnly, disabled
     <div className="flex items-center gap-2">
       <Switch
         checked={active}
-        label={`${active ? 'Deactivate' : 'Activate'} ${entityLabel}`}
+        label={switchLabel ?? `${active ? 'Deactivate' : 'Activate'} ${entityLabel}`}
         disabled={disabled}
         loading={busy}
         title={disabled ? disabledReason : undefined}
@@ -41,7 +59,7 @@ export function StatusToggle({ active, onToggle, entityLabel, readOnly, disabled
           setBusy(true);
           try {
             await onToggle(next);
-            toast.success(`${entityLabel} ${next ? 'activated' : 'deactivated'}`);
+            if (notify) toast.success(`${entityLabel} ${next ? 'activated' : 'deactivated'}`);
           } catch (err) {
             toast.error(errorMessage(err));
           } finally {

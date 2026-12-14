@@ -202,6 +202,7 @@ export function DistributorQueriesPage() {
         </div>
         {can('masters:list') && (
           <Select
+            searchable
             className="w-48"
             aria-label="Category"
             placeholder="All categories"

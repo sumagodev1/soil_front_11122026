@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ArchiveRestore, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { toApiError } from '@/api/errors';
 import { designationsApi, type Designation } from '@/api/tiers.api';
 import { Alert } from '@/components/common/Alert';
 import { Button } from '@/components/common/Button';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { DataTable, type Column } from '@/components/common/DataTable';
-import { LiveDeletedToggle, useLiveOrDeleted } from '@/components/common/LiveDeletedToggle';
 import { Modal } from '@/components/common/Modal';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ResetFiltersButton } from '@/components/common/ResetFiltersButton';
@@ -19,13 +18,10 @@ import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
 import { useCan } from '@/features/access/useCan';
 import { useAsync } from '@/hooks/useAsync';
-import { formatDateTime } from '@/lib/format';
 
 /** SCT Officer Designations (FCO, BCO, DCO, SCO, + new ones): labels only, they grant no access. */
 export function DesignationsPage() {
   const { can } = useCan();
-  const [view, setView] = useLiveOrDeleted(can('designations:delete'));
-  const deletedView = view === 'deleted';
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const list = useAsync(
@@ -34,14 +30,12 @@ export function DesignationsPage() {
         sort: 'newest',
         ...(search ? { search } : {}),
         ...(status ? { status } : {}),
-        ...(deletedView ? { deleted: 'true' } : {}),
       }),
-    [search, status, deletedView],
+    [search, status],
   );
   const rows = list.data ?? [];
   const [editing, setEditing] = useState<Designation | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Designation | null>(null);
-  const [restoring, setRestoring] = useState<Designation | null>(null);
   const replace = (d: Designation) => list.setData((rs) => rs?.map((r) => (r.id === d.id ? d : r)) ?? null);
 
   const columns = useMemo<Column<Designation>[]>(() => {
@@ -63,26 +57,18 @@ export function DesignationsPage() {
       },
       { key: 'order', header: 'Order', className: 'text-center', headerClassName: 'text-center', cell: (d) => d.sortOrder },
     ];
-    if (deletedView) {
-      cols.push({
-        key: 'deletedAt',
-        header: 'Deleted',
-        cell: (d) => <span className="whitespace-nowrap text-slate-600">{formatDateTime(d.deletedAt)}</span>,
-      });
-    } else {
-      cols.push({
-        key: 'status',
-        header: 'Status',
-        cell: (d) => (
-          <StatusToggle
-            active={d.isActive}
-            entityLabel={`Designation ${d.name}`}
-            readOnly={!can('designations:edit')}
-            onToggle={async (next) => replace(await designationsApi.setStatus(d.id, next))}
-          />
-        ),
-      });
-    }
+    cols.push({
+      key: 'status',
+      header: 'Status',
+      cell: (d) => (
+        <StatusToggle
+          active={d.isActive}
+          entityLabel={`Designation ${d.name}`}
+          readOnly={!can('designations:edit')}
+          onToggle={async (next) => replace(await designationsApi.setStatus(d.id, next))}
+        />
+      ),
+    });
     cols.push({
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
@@ -90,20 +76,16 @@ export function DesignationsPage() {
       cell: (d) => (
         <RowActions
           label={`Actions for ${d.name}`}
-          actions={
-            deletedView
-              ? [{ label: 'Restore', icon: ArchiveRestore, hidden: !can('designations:delete'), onClick: () => setRestoring(d) }]
-              : [
-                  { label: 'Edit', icon: Pencil, hidden: !can('designations:edit'), onClick: () => setEditing(d) },
-                  { label: 'Delete', icon: Trash2, danger: true, hidden: !can('designations:delete'), onClick: () => setDeleting(d) },
-                ]
-          }
+          actions={[
+            { label: 'Edit', icon: Pencil, hidden: !can('designations:edit'), onClick: () => setEditing(d) },
+            { label: 'Delete', icon: Trash2, danger: true, hidden: !can('designations:delete'), onClick: () => setDeleting(d) },
+          ]}
         />
       ),
     });
     return cols;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [can, deletedView]);
+  }, [can]);
 
   return (
     <>
@@ -111,7 +93,6 @@ export function DesignationsPage() {
         title="Designations"
         description="Officer titles such as FCO, BCO, DCO and SCO. A designation is a label for display and filters; it grants no access."
         actions={
-          !deletedView &&
           can('designations:create') && (
             <Button onClick={() => setEditing('new')}>
               <Plus className="size-4" /> New designation
@@ -121,18 +102,16 @@ export function DesignationsPage() {
       />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <SearchInput className="w-full sm:w-72" value={search} onChange={setSearch} placeholder="Search code or name" />
-        {!deletedView && (
-          <Select
-            className="w-40"
-            placeholder="All statuses"
-            options={[
-              { value: 'active', label: 'Active' },
-              { value: 'inactive', label: 'Inactive' },
-            ]}
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          />
-        )}
+        <Select
+          className="w-40"
+          placeholder="All statuses"
+          options={[
+            { value: 'active', label: 'Active' },
+            { value: 'inactive', label: 'Inactive' },
+          ]}
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+        />
         <ResetFiltersButton
           active={!!search || !!status}
           onClick={() => {
@@ -140,11 +119,6 @@ export function DesignationsPage() {
             setStatus('');
           }}
         />
-        {can('designations:delete') && (
-          <div className="ml-auto">
-            <LiveDeletedToggle value={view} onChange={setView} liveLabel="Designations" />
-          </div>
-        )}
       </div>
       <DataTable
         columns={columns}
@@ -153,7 +127,7 @@ export function DesignationsPage() {
         loading={list.loading && !list.data}
         error={list.error}
         onRetry={list.reload}
-        emptyTitle={deletedView ? 'No deleted designations' : 'No designations found'}
+        emptyTitle="No designations found"
         emptyText={search || status ? 'Try a different search or filter.' : undefined}
       />
 
@@ -171,32 +145,13 @@ export function DesignationsPage() {
         message={
           deleting && (
             <>
-              Delete the designation <strong>{deleting.name}</strong> ({deleting.code})? You can restore it from the Deleted list.
+              Delete the designation <strong>{deleting.name}</strong> ({deleting.code})?
             </>
           )
         }
         onConfirm={async () => {
           await designationsApi.remove(deleting!.id);
           toast.success(`Designation ${deleting!.name} deleted`);
-          list.reload();
-        }}
-      />
-      <ConfirmDialog
-        open={!!restoring}
-        onClose={() => setRestoring(null)}
-        title="Restore designation"
-        confirmLabel="Restore"
-        tone="primary"
-        message={
-          restoring && (
-            <>
-              Restore the designation <strong>{restoring.name}</strong>? It comes back inactive.
-            </>
-          )
-        }
-        onConfirm={async () => {
-          await designationsApi.restore(restoring!.id);
-          toast.success(`Designation ${restoring!.name} restored (inactive)`);
           list.reload();
         }}
       />

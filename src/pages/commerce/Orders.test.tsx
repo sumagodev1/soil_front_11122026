@@ -6,6 +6,7 @@ import { ApiError } from '@/api/errors';
 import type { AdminOrder, AdminOrderDetail, DistributorRef } from '@/api/commerce.api';
 import type { Tier } from '@/api/tiers.api';
 import type { Distributor } from '@/api/profiles.api';
+import { chooseValue, optionLabels } from '@/test/select';
 
 const meta = { page: 1, limit: 20, total: 2, totalPages: 1 };
 const buyer: DistributorRef = {
@@ -245,14 +246,12 @@ describe('<OrdersPage>', () => {
 
     await user.selectOptions(screen.getByLabelText('Payment mode'), 'CARD');
     expect(lastQuery()).toMatchObject({ paymentMode: 'CARD' });
-    await waitFor(() => expect(within(screen.getByLabelText('Buyer tier')).getByRole('option', { name: 'Jr. FSC' })).toBeInTheDocument());
-    await user.selectOptions(screen.getByLabelText('Buyer tier'), 't2');
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Buyer tier'))).toContain('Jr. FSC'));
+    chooseValue(screen.getByLabelText('Buyer tier'), 't2');
     expect(lastQuery()).toMatchObject({ tierId: 't2' });
-    await waitFor(() =>
-      expect(within(screen.getByLabelText('Delivery division')).getByRole('option', { name: 'Pune Division' })).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Delivery division'))).toContain('Pune Division'));
     expect(locationOptions).toHaveBeenCalledWith('s1', 'DIVISION');
-    await user.selectOptions(screen.getByLabelText('Delivery division'), 'div1');
+    chooseValue(screen.getByLabelText('Delivery division'), 'div1');
     expect(lastQuery()).toMatchObject({ divisionId: 'div1' });
 
     const buyerGroup = screen.getByRole('group', { name: 'Buyer' });

@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Pencil, Plus, Power, PowerOff, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { toApiError } from '@/api/errors';
 import { LEVEL_LABEL, locationsApi, type Location, type LocationLevel } from '@/api/locations.api';
 import { Alert } from '@/components/common/Alert';
-import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { DataTable, type Column } from '@/components/common/DataTable';
@@ -14,6 +13,7 @@ import { ResetFiltersButton } from '@/components/common/ResetFiltersButton';
 import { RowActions } from '@/components/common/RowActions';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Select } from '@/components/common/Select';
+import { StatusToggle } from '@/components/common/StatusToggle';
 import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
 import { useCan } from '@/features/access/useCan';
@@ -110,7 +110,15 @@ export function LevelMasterPage({ level }: { level: MasterLevel }) {
       {
         key: 'status',
         header: 'Status',
-        cell: (l) => <Badge tone={l.isActive ? 'green' : 'gray'}>{l.isActive ? 'Active' : 'Inactive'}</Badge>,
+        cell: (l) => (
+          <StatusToggle
+            active={l.isActive}
+            entityLabel={`${LEVEL_LABEL[l.level]} ${l.name}`}
+            readOnly={!can('locations:edit')}
+            notify={false}
+            onToggle={(next) => (next ? setStatus(l, true) : (setDeactivating(l), Promise.resolve()))}
+          />
+        ),
       },
       {
         key: 'actions',
@@ -121,12 +129,6 @@ export function LevelMasterPage({ level }: { level: MasterLevel }) {
             label={`Actions for ${l.name}`}
             actions={[
               { label: 'Edit', icon: Pencil, hidden: !can('locations:edit'), onClick: () => setEditing(l) },
-              {
-                label: l.isActive ? 'Deactivate' : 'Activate',
-                icon: l.isActive ? PowerOff : Power,
-                hidden: !can('locations:edit'),
-                onClick: () => (l.isActive ? setDeactivating(l) : void setStatus(l, true).catch((e) => toast.error(toApiError(e).message))),
-              },
               {
                 label: 'Delete',
                 icon: Trash2,
@@ -171,6 +173,7 @@ export function LevelMasterPage({ level }: { level: MasterLevel }) {
         {parents.map((p) => (
           <Select
             key={p}
+            searchable
             className="w-44"
             aria-label={`Filter by ${LEVEL_LABEL[p]}`}
             placeholder={`All ${PLURAL[p]}`}
@@ -252,8 +255,7 @@ export function LevelMasterPage({ level }: { level: MasterLevel }) {
         message={
           deleting && (
             <>
-              Delete {label} <strong>{deleting.name}</strong>? You can restore it from the Deleted list on the Locations page. If it is in
-              use, deactivate it instead.
+              Delete {label} <strong>{deleting.name}</strong>? If it is in use, deactivate it instead.
             </>
           )
         }
@@ -411,6 +413,7 @@ function LevelFormModal({
           {parents.map((l) => (
             <Select
               key={l}
+              searchable
               label={isRequired(l) ? LEVEL_LABEL[l] : `${LEVEL_LABEL[l]} (optional)`}
               required={isRequired(l)}
               placeholder={placeholder(l)}

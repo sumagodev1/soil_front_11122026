@@ -123,8 +123,9 @@ describe('Content pages', () => {
     expect(within(table).getByText('Live v1')).toBeInTheDocument();
     expect(within(table).getByText('Changes not published')).toBeInTheDocument();
     expect(within(table).getByText(/5:00 · Mandatory/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Actions for Why soil health matters' }));
-    await user.click(await screen.findByRole('menuitem', { name: /Publish/ }));
+    await user.click(
+      within(screen.getByRole('group', { name: 'Actions for Why soil health matters' })).getByRole('button', { name: 'Publish' }),
+    );
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Publish' }));
     expect(within(dialog).getByText('Choose whether farmers must complete it again')).toBeInTheDocument();
@@ -140,8 +141,9 @@ describe('Content pages', () => {
   it('shows progress with a summary', async () => {
     const user = userEvent.setup();
     renderAt(<FarmerEducationPage />);
-    await user.click(await screen.findByRole('button', { name: 'Actions for Why soil health matters' }));
-    await user.click(await screen.findByRole('menuitem', { name: /Progress/ }));
+    await user.click(
+      within(await screen.findByRole('group', { name: 'Actions for Why soil health matters' })).getByRole('button', { name: 'Progress' }),
+    );
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('Sita')).toBeInTheDocument();
     expect(within(dialog).getByText('Must complete').nextSibling).toHaveTextContent('2');

@@ -68,8 +68,9 @@ describe('<OtherVillagesPage>', () => {
     const user = userEvent.setup();
     render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <OtherVillagesPage /> }])} />);
     expect(await screen.findByText('New Wadi')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Actions for New Wadi' }));
-    await user.click(await screen.findByRole('menuitem', { name: /Add as a new village/ }));
+    await user.click(
+      within(screen.getByRole('group', { name: 'Actions for New Wadi' })).getByRole('button', { name: /Add as a new village/ }),
+    );
     const dialog = await screen.findByRole('dialog');
     const name = within(dialog).getByLabelText('Village name');
     await user.clear(name);

@@ -6,6 +6,7 @@ import { filesApi, uploadFile } from '@/api/notifications.api';
 import { Alert } from '@/components/common/Alert';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
+import { FileDropzone } from '@/components/common/FileDropzone';
 import { Modal } from '@/components/common/Modal';
 import { PageHeader } from '@/components/common/PageHeader';
 import { SearchInput } from '@/components/common/SearchInput';
@@ -253,6 +254,20 @@ function EditModal({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<{ key: string; url: string } | null>(null);
+  const imagePreview = imageKey && preview?.key === imageKey ? preview.url : null;
+
+  useEffect(() => {
+    if (!imageKey) return;
+    let live = true;
+    filesApi
+      .url(imageKey)
+      .then((url) => live && setPreview({ key: imageKey, url }))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [imageKey]);
 
   useEffect(() => {
     if (!editing) return;
@@ -349,30 +364,28 @@ function EditModal({
         {editing?.kind === 'crop' && (
           <>
             <LabeledSwitch label="Perennial crop" checked={perennial} onChange={setPerennial} />
-            <div>
-              <label htmlFor="crop-image" className="text-sm font-medium text-slate-700">
-                Image (JPG / PNG, 5 MB)
-              </label>
-              <input
-                id="crop-image"
-                type="file"
-                accept="image/jpeg,image/png"
-                className="mt-1 block w-full text-sm"
-                onChange={async (e) => {
-                  const f = e.target.files?.[0];
-                  if (!f) return;
-                  setUploading(true);
-                  try {
-                    setImageKey(await uploadFile('CROP_IMAGE', f));
-                  } catch (err) {
-                    setError(toApiError(err).message);
-                  } finally {
-                    setUploading(false);
-                  }
-                }}
-              />
-              <p className="mt-1 text-xs text-slate-500">{uploading ? 'Uploading…' : imageKey ? 'Image attached.' : 'No image'}</p>
-            </div>
+            <FileDropzone
+              id="crop-image"
+              label="Image (JPG / PNG, 5 MB)"
+              accept="image/jpeg,image/png"
+              variant="image"
+              previewUrl={imagePreview}
+              busy={uploading}
+              hint={imageKey && !imagePreview ? 'Image attached.' : 'JPG or PNG, up to 5 MB.'}
+              onRemove={() => setImageKey(null)}
+              onFiles={async (files) => {
+                const f = files[0];
+                if (!f) return;
+                setUploading(true);
+                try {
+                  setImageKey(await uploadFile('CROP_IMAGE', f));
+                } catch (err) {
+                  setError(toApiError(err).message);
+                } finally {
+                  setUploading(false);
+                }
+              }}
+            />
           </>
         )}
       </form>

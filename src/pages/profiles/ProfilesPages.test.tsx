@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { Distributor, Farmer } from '@/api/profiles.api';
 import { ApiError } from '@/api/errors';
+import { chooseValue, valueOf } from '@/test/select';
 
 const meta = { page: 1, limit: 20, total: 1, totalPages: 1, hasNext: false, hasPrev: false };
 const distributor = {
@@ -85,6 +86,7 @@ const createFarmer = vi.fn();
 const updateFarmer = vi.fn();
 const listFarmers = vi.fn();
 const getFarmer = vi.fn();
+const setFarmerStatus = vi.fn();
 const exportCsv = vi.fn();
 const upload = vi.fn();
 vi.mock('@/api/profiles.api', async (orig) => ({
@@ -99,6 +101,7 @@ vi.mock('@/api/profiles.api', async (orig) => ({
     list: (...a: unknown[]) => listFarmers(...a),
     create: (...a: unknown[]) => createFarmer(...a),
     update: (...a: unknown[]) => updateFarmer(...a),
+    setStatus: (...a: unknown[]) => setFarmerStatus(...a),
   },
   officersApi: {
     options: vi.fn(async () => [{ id: 'o1', code: 'OFF-000001', name: 'Asha Kale', mobile: '9876500010', designation: null }]),
@@ -172,12 +175,78 @@ describe('<DistributorsPage>', () => {
     expect(screen.getByText('SCT Main Company')).toBeInTheDocument();
     expect(screen.getAllByText('Pending Activation').length).toBeGreaterThan(1);
     expect(screen.getByText('Not Started')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Actions for Green Agro' }));
-    expect(screen.queryByRole('menuitem', { name: /Change parent/ })).not.toBeInTheDocument(); // top tier
-    await user.click(await screen.findByRole('menuitem', { name: /Activate/ }));
+    const actions = await screen.findByRole('group', { name: 'Actions for Green Agro' });
+    expect(within(actions).queryByRole('button', { name: 'Change parent' })).not.toBeInTheDocument(); // top tier
+    // Activation is the Status switch now, not a row action.
+    expect(within(actions).queryByRole('button', { name: 'Activate' })).not.toBeInTheDocument();
+    const toggle = screen.getByRole('switch', { name: 'Activate Green Agro' });
+    expect(toggle).not.toBeChecked();
+    await user.click(toggle);
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Activate' }));
     expect(setAccountStatus).toHaveBeenCalledWith('d1', 'ACTIVE', undefined);
+  });
+
+  it('suspends an active account from the Status switch with a reason; Deactivate stays a row action', async () => {
+    vi.mocked(distributorsApi.list).mockResolvedValueOnce({ success: true, data: [{ ...distributor, accountStatus: 'ACTIVE' }], meta });
+    setAccountStatus.mockResolvedValue({ ...distributor, accountStatus: 'SUSPENDED', statusReason: 'Unpaid dues' });
+    const user = userEvent.setup();
+    renderPage(<DistributorsPage />);
+    const toggle = await screen.findByRole('switch', { name: 'Suspend Green Agro' });
+    expect(toggle).toBeChecked();
+    const actions = screen.getByRole('group', { name: 'Actions for Green Agro' });
+    expect(within(actions).queryByRole('button', { name: 'Suspend' })).not.toBeInTheDocument();
+    expect(within(actions).getByRole('button', { name: 'Deactivate' })).toBeInTheDocument();
+    await user.click(toggle);
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Suspend' }));
+    expect(await within(dialog).findByText('Give a reason (at least 3 characters).')).toBeInTheDocument();
+    expect(setAccountStatus).not.toHaveBeenCalled();
+    await user.type(within(dialog).getByLabelText(/Reason/), 'Unpaid dues');
+    await user.click(within(dialog).getByRole('button', { name: 'Suspend' }));
+    expect(setAccountStatus).toHaveBeenCalledWith('d1', 'SUSPENDED', 'Unpaid dues');
+    expect(await screen.findByRole('switch', { name: 'Reactivate Green Agro' })).not.toBeChecked();
+  });
+
+  it('reactivates a deactivated account from the Status switch with a reason', async () => {
+    vi.mocked(distributorsApi.list).mockResolvedValueOnce({
+      success: true,
+      data: [{ ...distributor, accountStatus: 'DEACTIVATED' }],
+      meta,
+    });
+    const user = userEvent.setup();
+    renderPage(<DistributorsPage />);
+    await user.click(await screen.findByRole('switch', { name: 'Reactivate Green Agro' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/Reason/), 'Dues cleared');
+    await user.click(within(dialog).getByRole('button', { name: 'Reactivate' }));
+    expect(setAccountStatus).toHaveBeenCalledWith('d1', 'ACTIVE', 'Dues cleared');
+  });
+
+  it('shows the status without a switch to admins who cannot change it', async () => {
+    perms = ['distributors:list', 'distributors:view'];
+    try {
+      renderPage(<DistributorsPage />);
+      expect(await screen.findByText('Green Agro')).toBeInTheDocument();
+      expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+      expect(screen.getAllByText('Pending Activation').length).toBeGreaterThan(1);
+    } finally {
+      perms = 'all';
+    }
+  });
+
+  it('has no Deleted switch, and ?show=deleted still lists live distributors', async () => {
+    const listMock = vi.mocked(distributorsApi.list);
+    listMock.mockClear();
+    renderPage(<DistributorsPage />, '/?show=deleted');
+    expect(await screen.findByText('Green Agro')).toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: 'Live or deleted' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Deleted' })).not.toBeInTheDocument();
+    expect(listMock.mock.calls.at(-1)![0]).not.toHaveProperty('deleted');
+    expect(listMock.mock.calls.at(-1)![0]).not.toHaveProperty('show');
+    const actions = screen.getByRole('group', { name: 'Actions for Green Agro' });
+    expect(within(actions).queryByRole('button', { name: 'Restore' })).not.toBeInTheDocument();
+    expect(within(actions).getByRole('button', { name: 'Delete' })).toBeInTheDocument();
   });
 });
 
@@ -214,6 +283,7 @@ describe('<FarmersPage>', () => {
     updateFarmer.mockReset().mockResolvedValue({});
     listFarmers.mockReset().mockResolvedValue({ data: [farmer], meta });
     getFarmer.mockReset().mockResolvedValue(fullRecord);
+    setFarmerStatus.mockReset().mockResolvedValue({ ...farmer, status: 'SUSPENDED', statusReason: 'Moved away' });
     distributorOptionsMock.mockClear();
     vi.mocked(toast.error).mockClear();
     exportCsv.mockReset().mockResolvedValue('Farmer ID,Name\r\nFRM-000001,Ganesh Jadhav\r\n');
@@ -228,12 +298,13 @@ describe('<FarmersPage>', () => {
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('First name'), 'Ganesh');
     await user.type(within(dialog).getByLabelText('Mobile'), '+91 98765 00002');
-    await user.selectOptions(await within(dialog).findByLabelText('State'), 's1');
-    await user.selectOptions(await within(dialog).findByLabelText('District'), 'di1');
-    await user.selectOptions(await within(dialog).findByLabelText('Taluka'), 'ta1');
-    await user.selectOptions(await within(dialog).findByLabelText('Village'), 'v1');
+    chooseValue(await within(dialog).findByLabelText('State'), 's1');
+    chooseValue(await within(dialog).findByLabelText('District'), 'di1');
+    chooseValue(await within(dialog).findByLabelText('Taluka'), 'ta1');
+    chooseValue(await within(dialog).findByLabelText('Village'), 'v1');
     await user.upload(screen.getByLabelText('Photo (optional)'), new File(['x'], 'ganesh.jpg', { type: 'image/jpeg' }));
     expect(upload).toHaveBeenCalledWith('FARMER_PHOTO', expect.any(File));
+    expect(await screen.findByAltText('Photo (optional) preview')).toHaveAttribute('src', 'blob:preview');
     await user.selectOptions(screen.getByLabelText('Mobile is on WhatsApp'), 'yes');
     await user.selectOptions(screen.getByLabelText('App language'), 'mr');
     await user.type(screen.getByLabelText('Address / landmark (optional)'), 'Near the temple');
@@ -262,10 +333,10 @@ describe('<FarmersPage>', () => {
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('First name'), 'Ganesh');
     await user.type(within(dialog).getByLabelText('Mobile'), '9876500002');
-    await user.selectOptions(await within(dialog).findByLabelText('State'), 's1');
-    await user.selectOptions(await within(dialog).findByLabelText('District'), 'di1');
-    await user.selectOptions(await within(dialog).findByLabelText('Taluka'), 'ta1');
-    await user.selectOptions(await within(dialog).findByLabelText('Village'), 'v1');
+    chooseValue(await within(dialog).findByLabelText('State'), 's1');
+    chooseValue(await within(dialog).findByLabelText('District'), 'di1');
+    chooseValue(await within(dialog).findByLabelText('Taluka'), 'ta1');
+    chooseValue(await within(dialog).findByLabelText('Village'), 'v1');
     const before = listFarmers.mock.calls.length;
     await user.click(screen.getByRole('button', { name: 'Add farmer' }));
     expect(createFarmer).toHaveBeenCalled();
@@ -278,8 +349,8 @@ describe('<FarmersPage>', () => {
   it('edits only the record fields that changed, after loading the full record', async () => {
     const user = userEvent.setup();
     renderPage(<FarmersPage />);
-    await user.click(await screen.findByRole('button', { name: 'Actions for Ganesh Jadhav' }));
-    await user.click(await screen.findByRole('menuitem', { name: /Edit/ }));
+    const actions = await screen.findByRole('group', { name: 'Actions for Ganesh Jadhav' });
+    await user.click(within(actions).getByRole('button', { name: 'Edit' }));
     const dialog = await screen.findByRole('dialog');
     expect(getFarmer).toHaveBeenCalledWith('f1');
     await vi.waitFor(() => expect(within(dialog).getByLabelText('Address / landmark (optional)')).toHaveValue('Near the temple'));
@@ -302,11 +373,11 @@ describe('<FarmersPage>', () => {
     getFarmer.mockResolvedValue({ ...fullRecord, firstName: 'Ganu', updatedAt: '2026-12-08T06:00:00.000Z' });
     const user = userEvent.setup();
     renderPage(<FarmersPage />);
-    await user.click(await screen.findByRole('button', { name: 'Actions for Ganesh Jadhav' }));
-    await user.click(await screen.findByRole('menuitem', { name: /Edit/ }));
+    const actions = await screen.findByRole('group', { name: 'Actions for Ganesh Jadhav' });
+    await user.click(within(actions).getByRole('button', { name: 'Edit' }));
     const dialog = await screen.findByRole('dialog');
     await vi.waitFor(() => expect(within(dialog).getByLabelText('First name')).toHaveValue('Ganu'));
-    await user.selectOptions(within(dialog).getByLabelText('SCT officer (optional)'), 'o1');
+    chooseValue(within(dialog).getByLabelText('SCT officer (optional)'), 'o1');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(updateFarmer).toHaveBeenCalledWith(
       'f1',
@@ -320,8 +391,8 @@ describe('<FarmersPage>', () => {
     updateFarmer.mockRejectedValueOnce(new ApiError(409, 'CONFLICT', message));
     const user = userEvent.setup();
     renderPage(<FarmersPage />);
-    await user.click(await screen.findByRole('button', { name: 'Actions for Ganesh Jadhav' }));
-    await user.click(await screen.findByRole('menuitem', { name: /Edit/ }));
+    const actions = await screen.findByRole('group', { name: 'Actions for Ganesh Jadhav' });
+    await user.click(within(actions).getByRole('button', { name: 'Edit' }));
     const dialog = await screen.findByRole('dialog');
     await vi.waitFor(() => expect(within(dialog).getByLabelText('Address / landmark (optional)')).toHaveValue('Near the temple'));
     const first = within(dialog).getByLabelText('First name');
@@ -338,8 +409,8 @@ describe('<FarmersPage>', () => {
     updateFarmer.mockRejectedValueOnce(new ApiError(409, 'CONFLICT', message));
     const user = userEvent.setup();
     renderPage(<FarmersPage />);
-    await user.click(await screen.findByRole('button', { name: 'Actions for Ganesh Jadhav' }));
-    await user.click(await screen.findByRole('menuitem', { name: /Edit/ }));
+    const actions = await screen.findByRole('group', { name: 'Actions for Ganesh Jadhav' });
+    await user.click(within(actions).getByRole('button', { name: 'Edit' }));
     const dialog = await screen.findByRole('dialog');
     await vi.waitFor(() => expect(within(dialog).getByLabelText('Address / landmark (optional)')).toHaveValue('Near the temple'));
     const first = within(dialog).getByLabelText('First name');
@@ -361,7 +432,7 @@ describe('<FarmersPage>', () => {
     await vi.waitFor(() => expect(within(dialog).getByLabelText('Address / landmark (optional)')).toHaveValue('Behind the school'));
     expect(getFarmer).toHaveBeenCalledTimes(2);
     expect(within(dialog).getByLabelText('First name')).toHaveValue('Ganesh');
-    expect(within(dialog).getByLabelText('SCT officer (optional)')).toHaveValue('o1');
+    expect(valueOf(within(dialog).getByLabelText('SCT officer (optional)'))).toBe('o1');
     expect(within(dialog).queryByText(message)).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument();
 
@@ -376,20 +447,20 @@ describe('<FarmersPage>', () => {
     renderPage(<FarmersPage />);
     await screen.findByText('Ganesh Jadhav');
     const location = screen.getByRole('group', { name: 'Location' });
-    await user.selectOptions(await within(location).findByLabelText('State'), 's1');
-    await user.selectOptions(await within(location).findByLabelText('District'), 'di1');
+    chooseValue(await within(location).findByLabelText('State'), 's1');
+    chooseValue(await within(location).findByLabelText('District'), 'di1');
     expect(lastFarmerQuery()).toMatchObject({ locationId: 'di1' });
-    await user.selectOptions(await within(location).findByLabelText('Taluka'), 'ta1');
+    chooseValue(await within(location).findByLabelText('Taluka'), 'ta1');
     expect(lastFarmerQuery()).toMatchObject({ locationId: 'ta1' });
-    await user.selectOptions(await within(location).findByLabelText('Village'), 'v1');
+    chooseValue(await within(location).findByLabelText('Village'), 'v1');
     expect(lastFarmerQuery()).toMatchObject({ locationId: 'v1' });
-    await user.selectOptions(screen.getByLabelText('Distributor'), 'none');
+    chooseValue(screen.getByLabelText('Distributor'), 'none');
     expect(lastFarmerQuery()).toMatchObject({ locationId: 'v1', distributorId: 'none' });
 
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(lastFarmerQuery()).not.toHaveProperty('locationId');
     expect(lastFarmerQuery()).not.toHaveProperty('distributorId');
-    expect(within(screen.getByRole('group', { name: 'Location' })).getByLabelText('State')).toHaveValue('');
+    expect(valueOf(within(screen.getByRole('group', { name: 'Location' })).getByLabelText('State'))).toBe('');
   });
 
   it('hides the location and distributor filters without locations:list and distributors:list', async () => {
@@ -407,7 +478,7 @@ describe('<FarmersPage>', () => {
     const row = (await screen.findByText('Ganesh Jadhav')).closest('tr')!;
     expect(within(row).getByText('New')).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText('Officer'), 'none');
+    chooseValue(screen.getByLabelText('Officer'), 'none');
     expect(lastFarmerQuery()).toMatchObject({ officerId: 'none' });
     await user.click(screen.getByRole('checkbox', { name: 'New only' }));
     expect(lastFarmerQuery()).toMatchObject({ officerId: 'none', isNew: 'true' });
@@ -433,7 +504,7 @@ describe('<FarmersPage>', () => {
     const user = userEvent.setup();
     renderPage(<FarmersPage />);
     await screen.findByText('Ganesh Jadhav');
-    await user.selectOptions(screen.getByLabelText('Officer'), 'none');
+    chooseValue(screen.getByLabelText('Officer'), 'none');
     await user.click(screen.getByRole('button', { name: /Export CSV/ }));
     expect(exportCsv).toHaveBeenCalledWith(expect.objectContaining({ officerId: 'none', sortBy: 'createdAt', sortOrder: 'desc' }));
     expect(exportCsv.mock.calls[0]![0]).not.toHaveProperty('page');
@@ -470,17 +541,85 @@ describe('<FarmersPage>', () => {
     await user.click(await screen.findByText('Ganesh Jadhav'));
     expect(screen.queryByText('Farmer record page')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Export CSV/ })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Actions for Ganesh Jadhav' }));
-    expect(await screen.findByRole('menuitem', { name: /Edit/ })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: /Open record/ })).not.toBeInTheDocument();
+    const actions = await screen.findByRole('group', { name: 'Actions for Ganesh Jadhav' });
+    expect(within(actions).getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    expect(within(actions).queryByRole('button', { name: 'Open record' })).not.toBeInTheDocument();
+  });
+
+  it('suspends with a reason from the Status switch; Suspend / Reactivate are no longer row actions', async () => {
+    const user = userEvent.setup();
+    renderPage(<FarmersPage />);
+    const row = (await screen.findByText('Ganesh Jadhav')).closest('tr')!;
+    expect(within(row).getByText('Active')).toBeInTheDocument();
+    const actions = within(row).getByRole('group', { name: 'Actions for Ganesh Jadhav' });
+    expect(within(actions).queryByRole('button', { name: 'Suspend' })).not.toBeInTheDocument();
+    expect(within(actions).queryByRole('button', { name: 'Reactivate' })).not.toBeInTheDocument();
+    expect(within(actions).getByRole('button', { name: 'Turn login off' })).toBeInTheDocument();
+    const toggle = within(row).getByRole('switch', { name: 'Suspend Ganesh Jadhav' });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await user.click(toggle);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('The farmer stays on record with the same Farmer ID.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Suspend' }));
+    expect(await within(dialog).findByText('Give a reason (at least 3 characters).')).toBeInTheDocument();
+    expect(setFarmerStatus).not.toHaveBeenCalled();
+    await user.type(within(dialog).getByLabelText(/Reason/), 'Moved away');
+    await user.click(within(dialog).getByRole('button', { name: 'Suspend' }));
+    expect(setFarmerStatus).toHaveBeenCalledWith('f1', { status: 'SUSPENDED', reason: 'Moved away' });
+    expect(await within(row).findByRole('switch', { name: 'Reactivate Ganesh Jadhav' })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('reactivates a suspended farmer from the Status switch', async () => {
+    listFarmers.mockResolvedValue({ data: [{ ...farmer, status: 'SUSPENDED', statusReason: 'Moved away' }], meta });
+    setFarmerStatus.mockResolvedValue({ ...farmer, status: 'ACTIVE' });
+    const user = userEvent.setup();
+    renderPage(<FarmersPage />);
+    const row = (await screen.findByText('Ganesh Jadhav')).closest('tr')!;
+    expect(within(row).getByText('Suspended')).toHaveAttribute('title', 'Moved away');
+    await user.click(within(row).getByRole('switch', { name: 'Reactivate Ganesh Jadhav' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Mark the farmer active again.')).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText(/Reason/)).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Reactivate' }));
+    expect(setFarmerStatus).toHaveBeenCalledWith('f1', { status: 'ACTIVE' });
+    expect(await within(row).findByRole('switch', { name: 'Suspend Ganesh Jadhav' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('shows the status without a switch without farmers:edit', async () => {
+    perms = ['farmers:list'];
+    renderPage(<FarmersPage />);
+    const row = (await screen.findByText('Ganesh Jadhav')).closest('tr')!;
+    expect(within(row).getByText('Active')).toBeInTheDocument();
+    expect(within(row).queryByRole('switch')).not.toBeInTheDocument();
+  });
+
+  it('disables the Status switch for a farmer that is neither active nor suspended', async () => {
+    listFarmers.mockResolvedValue({ data: [{ ...farmer, status: 'DEACTIVATED' }], meta });
+    renderPage(<FarmersPage />);
+    const row = (await screen.findByText('Ganesh Jadhav')).closest('tr')!;
+    expect(within(row).getByRole('switch', { name: 'Reactivate Ganesh Jadhav' })).toBeDisabled();
+  });
+
+  it('has no Deleted switch, and ?show=deleted still lists the live farmers', async () => {
+    renderPage(<FarmersPage />, '/?show=deleted');
+    const row = (await screen.findByText('Ganesh Jadhav')).closest('tr')!;
+    expect(screen.queryByRole('tablist', { name: 'Live or deleted' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Deleted/ })).not.toBeInTheDocument();
+    expect(lastFarmerQuery()).not.toHaveProperty('deleted');
+    expect(lastFarmerQuery()).not.toHaveProperty('show');
+    expect(within(row).getByRole('switch', { name: 'Suspend Ganesh Jadhav' })).toBeInTheDocument();
+    const actions = within(row).getByRole('group', { name: 'Actions for Ganesh Jadhav' });
+    expect(within(actions).queryByRole('button', { name: 'Restore' })).not.toBeInTheDocument();
+    expect(within(actions).getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /New farmer/ })).toBeInTheDocument();
   });
 
   it('offers Open record in the row menu with farmers:view', async () => {
     perms = ['farmers:list', 'farmers:view'];
     const user = userEvent.setup();
     const router = renderPage(<FarmersPage />);
-    await user.click(await screen.findByRole('button', { name: 'Actions for Ganesh Jadhav' }));
-    await user.click(await screen.findByRole('menuitem', { name: /Open record/ }));
+    const actions = await screen.findByRole('group', { name: 'Actions for Ganesh Jadhav' });
+    await user.click(within(actions).getByRole('button', { name: 'Open record' }));
     expect(router.state.location.pathname).toBe('/profiles/farmers/f1');
   });
 });

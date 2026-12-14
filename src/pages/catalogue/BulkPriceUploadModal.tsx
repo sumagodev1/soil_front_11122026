@@ -6,12 +6,11 @@ import { Alert } from '@/components/common/Alert';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { Checkbox } from '@/components/common/Checkbox';
+import { FileDropzone } from '@/components/common/FileDropzone';
 import { Modal } from '@/components/common/Modal';
 import { TextArea } from '@/components/common/TextArea';
 import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
-import { cn } from '@/lib/cn';
-import { REQUIRED_MARK } from '@/lib/requiredMark';
 import { todayIst } from './ProductModals';
 
 const MAX_MB = 5;
@@ -117,16 +116,18 @@ export function BulkPriceUploadModal({ open, onClose, onImported }: { open: bool
             </Button>
           </li>
           <li className="rounded-xl border border-slate-200 p-3">
-            <label htmlFor="price-upload-file" className={cn('text-sm font-medium text-slate-800', REQUIRED_MARK)}>
-              2. Upload the filled file
-            </label>
-            <p className="mt-0.5 text-xs text-slate-500">.xlsx or .csv, up to {MAX_MB} MB and 5,000 rows.</p>
-            <input
+            <FileDropzone
               id="price-upload-file"
-              type="file"
+              label="2. Upload the filled file"
+              required
               accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-              onChange={(e) => choose(e.target.files?.[0] ?? null)}
-              className="mt-2 block w-full text-sm text-slate-600"
+              onFiles={(files) => choose(files[0] ?? null)}
+              disabled={!!busy}
+              hint={`.xlsx or .csv, up to ${MAX_MB} MB and 5,000 rows.`}
+              variant="file"
+              fileName={file?.name}
+              onRemove={() => choose(null)}
+              prompt="Drag & drop the filled template here"
             />
           </li>
         </ol>

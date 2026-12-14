@@ -1,12 +1,10 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, FolderPlus, KeyRound, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, FolderPlus, KeyRound, Pencil, Plus, Trash2 } from 'lucide-react';
 import { actionsApi, modulesApi, type AppModule, type ModuleNode } from '@/api/catalog.api';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { LiveDeletedToggle, useLiveOrDeleted } from '@/components/common/LiveDeletedToggle';
 import { DataTable, type Column } from '@/components/common/DataTable';
-import { Pagination } from '@/components/common/Pagination';
 import { RowActions } from '@/components/common/RowActions';
 import { ResetFiltersButton } from '@/components/common/ResetFiltersButton';
 import { SearchInput } from '@/components/common/SearchInput';
@@ -14,8 +12,6 @@ import { StatusToggle } from '@/components/common/StatusToggle';
 import { toast } from '@/components/feedback/toast';
 import { useCan } from '@/features/access/useCan';
 import { useAsync } from '@/hooks/useAsync';
-import { useListQuery } from '@/hooks/useListQuery';
-import { formatDateTime } from '@/lib/format';
 import { flattenTree } from '@/lib/tree';
 import { PermissionFormModal } from '../permissions/PermissionFormModal';
 import { ModuleFormModal } from './ModuleFormModal';
@@ -23,23 +19,18 @@ import { ModuleFormModal } from './ModuleFormModal';
 type Row = { node: ModuleNode; depth: number };
 
 /**
- * Modules (live tree + deleted list). Shown as the "Modules" tab of the Permissions page; the
- * old /modules address redirects there. ?show=deleted picks the deleted list.
+ * Modules tree. Shown as the "Modules" tab of the Permissions page; the old /modules address
+ * redirects there.
  */
 export function ModulesPanel() {
-  const { can } = useCan();
-  const canSeeDeleted = can('modules:delete');
-  const [view, setView] = useLiveOrDeleted(canSeeDeleted);
-
   return (
     <section>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-slate-600">
           Areas of the application. Each module offers actions, and every module + action pair is a permission.
         </p>
-        {canSeeDeleted && <LiveDeletedToggle value={view} onChange={setView} liveLabel="Modules" />}
       </div>
-      {view === 'deleted' ? <DeletedModules /> : <ModuleTree />}
+      <ModuleTree />
     </section>
   );
 }
@@ -160,6 +151,7 @@ function ModuleTree() {
           readOnly={!can('modules:edit')}
           disabled={node.isSystem && node.isActive}
           disabledReason="System modules cannot be deactivated"
+          notify={false}
           onToggle={async (next) => {
             // Deactivating switches off every permission of the module for everyone: confirm first.
             if (!next) setDeactivating(node);
@@ -286,7 +278,7 @@ function ModuleTree() {
           deleting && (
             <>
               Delete <strong>{deleting.name}</strong> and its {deleting.permissions.length} permission(s)? Roles lose those permissions at
-              once. The module can be restored from the Deleted tab, together with these permissions and their role grants.
+              once.
             </>
           )
         }
@@ -294,92 +286,6 @@ function ModuleTree() {
           await modulesApi.remove(deleting!.id);
           toast.success(`Module ${deleting!.name} deleted`);
           tree.reload();
-        }}
-      />
-    </>
-  );
-}
-
-// ------------------------------------------------------------------ deleted modules
-
-function DeletedModules() {
-  const list = useListQuery<AppModule>({
-    fetcher: (q, signal) => modulesApi.list({ ...q, deleted: 'true' }, signal),
-    defaultSort: { sortBy: 'name', sortOrder: 'asc' },
-    syncUrl: false,
-  });
-  const { params, setParams, reload } = list;
-  const [restoring, setRestoring] = useState<AppModule | null>(null);
-
-  return (
-    <>
-      <div className="mb-4 flex flex-wrap items-end gap-3">
-        <SearchInput
-          className="w-full sm:w-64"
-          value={params.search}
-          onChange={(search) => setParams({ search })}
-          placeholder="Search deleted modules"
-        />
-        <ResetFiltersButton active={list.hasFilters()} onClick={() => list.clearFilters()} />
-      </div>
-      <DataTable
-        rows={list.rows}
-        rowKey={(m) => m.id}
-        loading={list.loading}
-        error={list.error}
-        onRetry={reload}
-        sort={{ sortBy: params.sortBy, sortOrder: params.sortOrder }}
-        onSortChange={(s) => setParams(s)}
-        emptyTitle="No deleted modules"
-        footer={
-          list.meta && (
-            <Pagination meta={list.meta} onPageChange={(page) => setParams({ page })} onLimitChange={(limit) => setParams({ limit })} />
-          )
-        }
-        columns={[
-          {
-            key: 'name',
-            header: 'Module',
-            sortKey: 'name',
-            cell: (m) => (
-              <div>
-                <div className="font-medium text-slate-700">{m.name}</div>
-                <code className="font-mono text-xs text-slate-500">{m.code}</code>
-              </div>
-            ),
-          },
-          { key: 'parent', header: 'Parent', cell: (m) => m.parent?.name ?? <span className="text-slate-400">—</span> },
-          { key: 'deletedAt', header: 'Deleted', cell: (m) => (m.deletedAt ? formatDateTime(m.deletedAt) : '—') },
-          {
-            key: 'restore',
-            header: <span className="sr-only">Restore</span>,
-            className: 'text-right',
-            cell: (m) => (
-              <Button variant="secondary" className="px-2.5 py-1 text-xs" onClick={() => setRestoring(m)}>
-                <RotateCcw className="size-3.5" /> Restore
-              </Button>
-            ),
-          },
-        ]}
-      />
-      <ConfirmDialog
-        open={!!restoring}
-        onClose={() => setRestoring(null)}
-        tone="primary"
-        title="Restore module"
-        confirmLabel="Restore"
-        message={
-          restoring && (
-            <>
-              Restore <strong>{restoring.name}</strong> and the permissions deleted with it? The module comes back <em>inactive</em>, so its
-              permissions grant nothing until you activate it.
-            </>
-          )
-        }
-        onConfirm={async () => {
-          await modulesApi.restore(restoring!.id);
-          toast.success(`Module ${restoring!.name} restored`);
-          reload();
         }}
       />
     </>

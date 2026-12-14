@@ -9,6 +9,7 @@ import type { MapMarker } from '@/api/profiles.api';
 import { ApiError } from '@/api/errors';
 import type { PermissionScope } from '@/api/types';
 import { makeStore } from '@/test/render';
+import { chooseValue, optionLabels } from '@/test/select';
 
 // Leaflet needs a real browser: plain stand-ins that render the markers, their labels and popups.
 vi.mock('react-leaflet', () => ({
@@ -576,7 +577,7 @@ describe('Farmers view', () => {
     expect(farmers).toHaveBeenCalledTimes(1);
 
     setDate('From', '2026-11-01');
-    await user.selectOptions(await screen.findByLabelText('State'), 's1');
+    chooseValue(await screen.findByLabelText('State'), 's1');
     await user.click(screen.getByRole('button', { name: 'Apply' }));
     expect(screen.queryByText('End date cannot be earlier than start date.')).not.toBeInTheDocument();
     await waitFor(() => expect(farmers).toHaveBeenLastCalledWith({ from: '2026-11-01', to: '2026-12-05', locationId: 's1' }));
@@ -630,14 +631,8 @@ describe('Distributors view', () => {
     expect(distributors).toHaveBeenCalledWith({});
     expect(map).toHaveBeenCalledWith({});
     const role = screen.getByLabelText('Role');
-    await waitFor(() =>
-      expect(
-        within(role)
-          .getAllByRole('option')
-          .map((o) => o.textContent),
-      ).toEqual(['All roles', 'Super Stockist', 'Dealer', 'Old Tier (inactive)']),
-    );
-    await user.selectOptions(role, 't1');
+    await waitFor(() => expect(optionLabels(role)).toEqual(['All roles', 'Super Stockist', 'Dealer', 'Old Tier (inactive)']));
+    chooseValue(role, 't1');
     await user.click(screen.getByRole('button', { name: 'Apply' }));
     await waitFor(() => expect(distributors).toHaveBeenLastCalledWith({ from: '2026-12-01', to: '2026-12-11', tierId: 't1' }));
     await waitFor(() => expect(map).toHaveBeenLastCalledWith({ tierId: 't1' }));

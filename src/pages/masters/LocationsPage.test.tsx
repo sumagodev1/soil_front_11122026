@@ -40,9 +40,9 @@ vi.mock('@/components/feedback/toast', () => ({ toast: { success: vi.fn(), error
 
 const { LocationsPage } = await import('./LocationsPage');
 
-function renderPage() {
+function renderPage(url = '/masters/locations?view=tree') {
   const router = createMemoryRouter([{ path: '/masters/locations', element: <LocationsPage /> }], {
-    initialEntries: ['/masters/locations?view=tree'],
+    initialEntries: [url],
   });
   render(<RouterProvider router={router} />);
 }
@@ -77,5 +77,14 @@ describe('<LocationsPage>', () => {
     await user.type(screen.getByLabelText('Name'), 'Nashik');
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(create).toHaveBeenCalledWith({ parentId: 's1', level: 'DISTRICT', name: 'Nashik', code: null });
+  });
+
+  it('has no Deleted switch, and ?show=deleted still shows the live States', async () => {
+    renderPage('/masters/locations?view=tree&show=deleted');
+    expect(await screen.findByRole('button', { name: 'Maharashtra' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Deleted/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: 'Live or deleted' })).not.toBeInTheDocument();
+    expect(list.mock.calls.every(([q]) => !('deleted' in (q as object)) && !('show' in (q as object)))).toBe(true);
+    expect(screen.getByRole('switch', { name: 'Deactivate State Maharashtra' })).toHaveAttribute('aria-checked', 'true');
   });
 });

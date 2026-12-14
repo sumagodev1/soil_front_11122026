@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { RankingRow } from '@/api/monitoring.api';
 import { formatDuration, nameInitials } from './rankingParts';
+import { chooseValue, optionLabels } from '@/test/select';
 
 const meta = { page: 1, limit: 20, total: 3, totalPages: 1 };
 const farmer = { id: 'f1', code: 'FRM-000001', name: 'Ganesh Pawar', mobile: '9876500002', villagePath: 'Wagholi, Haveli, Pune' };
@@ -157,15 +158,11 @@ describe('<FarmerRankingPage>', () => {
     await waitFor(() => expect(lastQuery()).toMatchObject({ period: 'custom', from: '2026-12-05', to: '2026-12-08' }));
     expect(lastQuery()).not.toHaveProperty('sortBy');
 
-    await waitFor(() =>
-      expect(within(screen.getByLabelText('Officer')).getByRole('option', { name: 'Sachin Patil (OFF-000001)' })).toBeInTheDocument(),
-    );
-    await user.selectOptions(screen.getByLabelText('Officer'), 'o1');
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Officer'))).toContain('Sachin Patil (OFF-000001)'));
+    chooseValue(screen.getByLabelText('Officer'), 'o1');
     expect(lastQuery()).toMatchObject({ officerId: 'o1' });
-    await waitFor(() =>
-      expect(within(screen.getByLabelText('Distributor')).getByRole('option', { name: 'Patil Agro (DST-000001)' })).toBeInTheDocument(),
-    );
-    await user.selectOptions(screen.getByLabelText('Distributor'), 'd1');
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Distributor'))).toContain('Patil Agro (DST-000001)'));
+    chooseValue(screen.getByLabelText('Distributor'), 'd1');
     expect(lastQuery()).toMatchObject({ distributorId: 'd1' });
 
     await user.click(screen.getByRole('button', { name: /Export/ }));

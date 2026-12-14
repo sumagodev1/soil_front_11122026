@@ -6,6 +6,7 @@ import { distributorQueriesApi, type DistributorQueryDetail, type QueryMessage, 
 import { Alert } from '@/components/common/Alert';
 import { Badge, type BadgeTone } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
+import { FileDropzone } from '@/components/common/FileDropzone';
 import { Modal } from '@/components/common/Modal';
 import { Spinner } from '@/components/common/Spinner';
 import { TextArea } from '@/components/common/TextArea';
@@ -31,6 +32,8 @@ const CLOSE_REASON_MAX = 500;
  * server when the upload starts; its message is shown at the attachment field.
  */
 const ATTACHMENT_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
+/** The picker / drop filter: the types, and the extensions for files the browser gives no type. */
+const ATTACHMENT_ACCEPT = [...ATTACHMENT_TYPES, '.jpg', '.jpeg', '.png', '.pdf'].join(',');
 
 /** Checks an attachment's type before it is uploaded; returns the message to show, or null. */
 export function attachmentError(file: File): string | null {
@@ -119,7 +122,6 @@ export function QueryDetailModal({
   const [replyError, setReplyError] = useState<{ body?: string; file?: string }>({});
   const [replyServer, setReplyServer] = useState<Failure | null>(null);
   const [replyBusy, setReplyBusy] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
 
   /** The close step: null = not started; otherwise the optional reason being typed. */
   const [closing, setClosing] = useState<string | null>(null);
@@ -144,12 +146,10 @@ export function QueryDetailModal({
     const err = attachmentError(f);
     setReplyError((e) => ({ ...e, file: err ?? undefined }));
     setFile(err ? null : f);
-    if (err && fileInput.current) fileInput.current.value = '';
   }
   function removeFile() {
     setFile(null);
     setReplyError((e) => ({ ...e, file: undefined }));
-    if (fileInput.current) fileInput.current.value = '';
   }
 
   async function sendReply(e: FormEvent) {
@@ -311,34 +311,16 @@ export function QueryDetailModal({
                   hint={`${length}/${REPLY_MAX} characters (at least ${REPLY_MIN}). The distributor is notified.`}
                   onChange={(e) => setBody(e.target.value)}
                 />
-                <div>
-                  <label htmlFor="query-reply-attachment" className="text-sm font-medium text-slate-700">
-                    Attachment (JPG, PNG or PDF, optional)
-                  </label>
-                  <input
-                    id="query-reply-attachment"
-                    ref={fileInput}
-                    type="file"
-                    accept={ATTACHMENT_TYPES.join(',')}
-                    className="mt-1 block w-full text-sm"
-                    aria-invalid={replyError.file ? true : undefined}
-                    aria-describedby={replyError.file ? 'query-reply-attachment-error' : undefined}
-                    onChange={(e) => chooseFile(e.target.files?.[0] ?? null)}
-                  />
-                  {replyError.file && (
-                    <p id="query-reply-attachment-error" role="alert" className="mt-1 text-xs text-red-600">
-                      {replyError.file}
-                    </p>
-                  )}
-                  {file && (
-                    <p className="mt-1 text-xs text-slate-500">
-                      {file.name}{' '}
-                      <button type="button" className="underline" onClick={removeFile} disabled={replyBusy}>
-                        Remove
-                      </button>
-                    </p>
-                  )}
-                </div>
+                <FileDropzone
+                  id="query-reply-attachment"
+                  label="Attachment (JPG, PNG or PDF, optional)"
+                  accept={ATTACHMENT_ACCEPT}
+                  disabled={replyBusy}
+                  fileName={file?.name}
+                  onRemove={removeFile}
+                  error={replyError.file}
+                  onFiles={([f]) => chooseFile(f ?? null)}
+                />
                 <FailureAlert error={replyServer} onReload={reload} />
                 <div className="flex justify-end">
                   <Button type="submit" loading={replyBusy} disabled={closeBusy}>

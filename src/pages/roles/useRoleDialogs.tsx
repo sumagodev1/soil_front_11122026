@@ -5,7 +5,7 @@ import { toast } from '@/components/feedback/toast';
 import { NewRoleWizard } from './NewRoleWizard';
 import { RoleFormModal } from './RoleFormModal';
 
-type Dialog = { kind: 'create' } | { kind: 'edit' | 'delete' | 'restore'; role: Role } | null;
+type Dialog = { kind: 'create' } | { kind: 'edit' | 'delete'; role: Role } | null;
 
 /** Role dialogs shared by the list and the detail page. */
 export function useRoleDialogs(handlers: { onSaved: (role: Role, created: boolean) => void; onGone: (role: Role) => void }) {
@@ -30,33 +30,13 @@ export function useRoleDialogs(handlers: { onSaved: (role: Role, created: boolea
         message={
           target && (
             <>
-              Delete the role <strong>{target.name}</strong>? Its permission set is kept, so restoring it from the <em>Deleted</em> tab
-              brings everything back.
+              Delete the role <strong>{target.name}</strong>? It no longer appears in the role list and can no longer be assigned.
             </>
           )
         }
         onConfirm={async () => {
           await rolesApi.remove(target!.id);
           toast.success(`Role ${target!.name} deleted`);
-          handlers.onGone(target!);
-        }}
-      />
-      <ConfirmDialog
-        open={dialog?.kind === 'restore'}
-        onClose={close}
-        tone="primary"
-        title="Restore role"
-        confirmLabel="Restore"
-        message={
-          target && (
-            <>
-              Restore the role <strong>{target.name}</strong> with its previous permissions? It stays inactive until you activate it.
-            </>
-          )
-        }
-        onConfirm={async () => {
-          await rolesApi.restore(target!.id);
-          toast.success(`Role ${target!.name} restored`);
           handlers.onGone(target!);
         }}
       />

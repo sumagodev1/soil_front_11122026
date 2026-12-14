@@ -214,6 +214,7 @@ export function BulkAssignModal({
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Select
+                searchable
                 label="Officer"
                 placeholder={officerOptions.length || officerHint ? 'Keep current officer' : 'No officer available'}
                 options={officerOptions}
@@ -224,6 +225,7 @@ export function BulkAssignModal({
             </div>
             <div>
               <Select
+                searchable
                 label="Distributor"
                 placeholder={distributorOptions.length || distributorHint ? 'Keep current distributor' : 'No distributor available'}
                 options={distributorOptions}

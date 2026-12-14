@@ -7,6 +7,7 @@ import { productsApi } from '@/api/products.api';
 import { Alert } from '@/components/common/Alert';
 import { Button } from '@/components/common/Button';
 import { Checkbox } from '@/components/common/Checkbox';
+import { FileDropzone } from '@/components/common/FileDropzone';
 import { Modal } from '@/components/common/Modal';
 import { Select } from '@/components/common/Select';
 import { TextArea } from '@/components/common/TextArea';
@@ -42,6 +43,7 @@ export function ActivityModal({
   const [window, setWindow] = useState('0');
   const [photoRequired, setPhotoRequired] = useState(false);
   const [attachmentKey, setAttachmentKey] = useState<string | null>(null);
+  const [attachmentName, setAttachmentName] = useState<string | null>(null);
   const [productIds, setProductIds] = useState<string[]>([]);
   const [fields, setFields] = useState<FieldDraft[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -56,6 +58,7 @@ export function ActivityModal({
     setWindow(editing ? String(editing.completionWindow) : '0');
     setPhotoRequired(editing?.photoRequired ?? false);
     setAttachmentKey(editing?.attachmentKey ?? null);
+    setAttachmentName(null);
     setProductIds(editing?.productIds ?? []);
     setFields(
       (editing?.formFields ?? []).map((f) => ({
@@ -250,37 +253,26 @@ export function ActivityModal({
             {products.data && !products.data.length && <span className="text-sm text-slate-500">No products yet.</span>}
           </div>
         </fieldset>
-        <div>
-          <label htmlFor="activity-attachment" className="text-sm font-medium text-slate-700">
-            Reference attachment (PDF / JPG / PNG, optional)
-          </label>
-          <input
-            id="activity-attachment"
-            type="file"
-            accept="application/pdf,image/jpeg,image/png"
-            className="mt-1 block w-full text-sm"
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              if (!f) return;
-              setUploading(true);
-              try {
-                setAttachmentKey(await uploadFile('SCHEDULE_ATTACHMENT', f));
-              } catch (err) {
-                setError(toApiError(err).message);
-              } finally {
-                setUploading(false);
-              }
-            }}
-          />
-          <p className="mt-1 text-xs text-slate-500">
-            {uploading ? 'Uploading…' : attachmentKey ? 'Attached. ' : 'None'}
-            {attachmentKey && !uploading && (
-              <button type="button" className="underline" onClick={() => setAttachmentKey(null)}>
-                Remove
-              </button>
-            )}
-          </p>
-        </div>
+        <FileDropzone
+          id="activity-attachment"
+          label="Reference attachment (PDF / JPG / PNG, optional)"
+          accept="application/pdf,image/jpeg,image/png"
+          busy={uploading}
+          fileName={attachmentKey ? (attachmentName ?? 'File attached') : null}
+          onRemove={() => setAttachmentKey(null)}
+          onFiles={async ([f]) => {
+            if (!f) return;
+            setUploading(true);
+            try {
+              setAttachmentKey(await uploadFile('SCHEDULE_ATTACHMENT', f));
+              setAttachmentName(f.name);
+            } catch (err) {
+              setError(toApiError(err).message);
+            } finally {
+              setUploading(false);
+            }
+          }}
+        />
       </form>
     </Modal>
   );

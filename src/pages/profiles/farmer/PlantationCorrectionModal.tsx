@@ -214,6 +214,7 @@ export function PlantationCorrectionModal({
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Select
+                searchable
                 label="Crop"
                 required
                 value={cropId}
@@ -229,6 +230,7 @@ export function PlantationCorrectionModal({
               {crops.error && <p className="mt-1 text-xs text-red-600">{crops.error}</p>}
             </div>
             <Select
+              searchable
               label="Variety"
               placeholder={cropChanged ? 'No variety' : `Keep ${p.variety ?? 'no variety'}`}
               value={variety}

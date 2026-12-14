@@ -5,10 +5,10 @@ import { LEVEL_LABEL, locationImportApi, type ImportResult, type ImportRowStatus
 import { Alert } from '@/components/common/Alert';
 import { Badge, type BadgeTone } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
+import { FileDropzone } from '@/components/common/FileDropzone';
 import { Modal } from '@/components/common/Modal';
 import { toast } from '@/components/feedback/toast';
 import { cn } from '@/lib/cn';
-import { REQUIRED_MARK } from '@/lib/requiredMark';
 
 const STATUS: Record<ImportRowStatus, { label: string; tone: BadgeTone }> = {
   new: { label: 'Adds places', tone: 'green' },
@@ -121,16 +121,18 @@ export function LocationImportModal({ open, onClose, onImported }: { open: boole
             </Button>
           </li>
           <li className="rounded-xl border border-slate-200 p-3">
-            <label htmlFor="location-import-file" className={cn('text-sm font-medium text-slate-800', REQUIRED_MARK)}>
-              2. Upload the filled file
-            </label>
-            <p className="mt-0.5 text-xs text-slate-500">.xlsx or .csv, up to {MAX_MB} MB and 20,000 rows.</p>
-            <input
+            <FileDropzone
               id="location-import-file"
-              type="file"
+              label="2. Upload the filled file"
+              required
               accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-              onChange={(e) => choose(e.target.files?.[0] ?? null)}
-              className="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-brand-700 hover:file:bg-brand-100"
+              onFiles={(files) => choose(files[0] ?? null)}
+              disabled={!!busy}
+              hint={`.xlsx or .csv, up to ${MAX_MB} MB and 20,000 rows.`}
+              variant="file"
+              fileName={file?.name}
+              onRemove={() => choose(null)}
+              prompt="Drag & drop the filled template here"
             />
           </li>
         </ol>

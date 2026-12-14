@@ -136,6 +136,7 @@ export function UserFormModal({ open, onClose, user, onSaved }: Props) {
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             label="First name"
+            required
             value={form.firstName}
             onChange={(e) => set('firstName', e.target.value)}
             error={errors.firstName}
@@ -150,6 +151,7 @@ export function UserFormModal({ open, onClose, user, onSaved }: Props) {
           />
           <TextField
             label="Username"
+            required
             value={form.username}
             onChange={(e) => set('username', e.target.value)}
             error={errors.username}
@@ -158,6 +160,7 @@ export function UserFormModal({ open, onClose, user, onSaved }: Props) {
           />
           <TextField
             label="Email"
+            required
             type="email"
             value={form.email}
             onChange={(e) => set('email', e.target.value)}
@@ -180,6 +183,7 @@ export function UserFormModal({ open, onClose, user, onSaved }: Props) {
             <div className="space-y-2">
               <TextField
                 label="Initial password"
+                required
                 type="password"
                 value={form.password}
                 onChange={(e) => set('password', e.target.value)}

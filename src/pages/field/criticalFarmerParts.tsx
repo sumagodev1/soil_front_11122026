@@ -82,6 +82,7 @@ export function PriorityOfficerFilter({ value, onChange }: { value: string; onCh
   );
   return (
     <Select
+      searchable
       className="w-48"
       aria-label="Officer"
       placeholder="All officers"

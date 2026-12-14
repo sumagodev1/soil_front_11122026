@@ -232,6 +232,7 @@ export function DailyWorkReportsPage() {
 
       <form className="mb-4 flex flex-wrap items-end gap-3" onSubmit={view} noValidate aria-label="Report filters">
         <Select
+          searchable
           className="w-60"
           label="Officer"
           placeholder="All Officers"
@@ -240,6 +241,7 @@ export function DailyWorkReportsPage() {
           onChange={(e) => setDraft((d) => ({ ...d, officerId: e.target.value }))}
         />
         <Select
+          searchable
           className="w-44"
           label="Position"
           placeholder="All positions"

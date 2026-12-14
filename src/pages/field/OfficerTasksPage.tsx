@@ -224,6 +224,7 @@ export function OfficerTasksPage() {
           placeholder="Search title, officer name or code"
         />
         <Select
+          searchable
           className="w-52"
           aria-label="Officer"
           placeholder="All officers"
@@ -232,6 +233,7 @@ export function OfficerTasksPage() {
           onChange={(e) => setFilter({ officerId: e.target.value })}
         />
         <RefSelect
+          searchable
           label="Position"
           placeholder="All positions"
           options={options.data?.designations}
@@ -254,6 +256,7 @@ export function OfficerTasksPage() {
           onChange={(priorityId) => setFilter({ priorityId })}
         />
         <RefSelect
+          searchable
           label="Category"
           placeholder="All categories"
           options={options.data?.categories}

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { actionsApi, modulesApi, permissionsApi, type Permission } from '@/api/catalog.api';
@@ -21,9 +21,7 @@ import { useListQuery } from '@/hooks/useListQuery';
 import { treeOptions } from '@/lib/tree';
 import { MenusPanel } from '@/pages/menus/MenusPage';
 import { ModulesPanel } from '@/pages/modules/ModulesPage';
-import { LiveDeletedToggle, useLiveOrDeleted } from '@/components/common/LiveDeletedToggle';
 import { ActionsPanel } from './ActionsPanel';
-import { DeletedActions, DeletedMenus } from './DeletedCatalog';
 import { PermissionFormModal } from './PermissionFormModal';
 import { RoleAccessPanel } from './RoleAccessPanel';
 import { SidebarByRolePanel } from './SidebarByRolePanel';
@@ -76,41 +74,12 @@ export function PermissionsPage() {
       ) : tab === 'modules' ? (
         <ModulesPanel />
       ) : tab === 'menus' ? (
-        <WithDeleted canSeeDeleted={can('menus:delete')} liveLabel="Menus" deleted={<DeletedMenus onRestored={() => {}} />}>
-          <MenusPanel />
-        </WithDeleted>
+        <MenusPanel />
       ) : tab === 'permissions' ? (
         <PermissionList modules={modules.data ?? []} actions={actions.data ?? []} modulesAvailable={can('modules:list')} />
       ) : (
-        <WithDeleted canSeeDeleted={can('permissions:delete')} liveLabel="Actions" deleted={<DeletedActions onRestored={actions.reload} />}>
-          <ActionsPanel actions={actions.data ?? []} loading={actions.loading} error={actions.error} onChanged={actions.reload} />
-        </WithDeleted>
+        <ActionsPanel actions={actions.data ?? []} loading={actions.loading} error={actions.error} onChanged={actions.reload} />
       )}
-    </>
-  );
-}
-
-/** A "Live | Deleted" switch above a tab, for users who may delete (and so restore) its rows. */
-function WithDeleted({
-  canSeeDeleted,
-  liveLabel,
-  deleted,
-  children,
-}: {
-  canSeeDeleted: boolean;
-  liveLabel: string;
-  deleted: ReactNode;
-  children: ReactNode;
-}) {
-  const [view, setView] = useLiveOrDeleted(canSeeDeleted);
-  return (
-    <>
-      {canSeeDeleted && (
-        <div className="mb-4 flex justify-end">
-          <LiveDeletedToggle value={view} onChange={setView} liveLabel={liveLabel} />
-        </div>
-      )}
-      {view === 'deleted' ? deleted : children}
     </>
   );
 }
@@ -236,6 +205,7 @@ function PermissionList({
         />
         {modulesAvailable && (
           <Select
+            searchable
             className="w-48"
             placeholder="All modules"
             options={treeOptions(modules, (m) => m.name)}
@@ -244,6 +214,7 @@ function PermissionList({
           />
         )}
         <Select
+          searchable
           className="w-40"
           placeholder="All actions"
           options={actions.map((a) => ({ value: a.id, label: a.name }))}

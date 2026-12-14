@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { Location, LocationLevel, LocationOption } from '@/api/locations.api';
+import { chooseLabel, optionLabels, valueOf } from '@/test/select';
 
 type PathItem = { id: string; name: string; level: LocationLevel };
 const loc = (id: string, name: string, level: LocationLevel, path: PathItem[], extra: Partial<Location> = {}): Location => ({
@@ -63,6 +64,8 @@ vi.mock('@/features/access/useCan', () => ({ useCan: () => ({ can: () => true, i
 vi.mock('@/components/feedback/toast', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 const { DistrictsPage, TalukasPage, VillagesPage } = await import('./LevelMasterPage');
+const { locationsApi } = await import('@/api/locations.api');
+const { toast } = await import('@/components/feedback/toast');
 
 function renderAt(element: ReactElement) {
   const router = createMemoryRouter([{ path: '/m', element }], { initialEntries: ['/m'] });
@@ -70,9 +73,9 @@ function renderAt(element: ReactElement) {
 }
 const lastQuery = () => list.mock.lastCall?.[0] as Record<string, unknown>;
 /** Waits until a select lists the given option (options load asynchronously). */
-const choose = async (user: ReturnType<typeof userEvent.setup>, select: HTMLElement, label: string) => {
-  await within(select).findByRole('option', { name: label });
-  await user.selectOptions(select, label);
+const choose = async (select: HTMLElement, label: string) => {
+  await waitFor(() => expect(optionLabels(select)).toContain(label));
+  chooseLabel(select, label);
 };
 
 describe('<LevelMasterPage>', () => {
@@ -81,6 +84,7 @@ describe('<LevelMasterPage>', () => {
     create.mockReset().mockImplementation(async (input: { name: string }) => loc('new', input.name, 'VILLAGE', []));
     update.mockReset().mockImplementation(async (id: string) => loc(id, 'x', 'VILLAGE', []));
     get.mockReset();
+    vi.mocked(toast.success).mockReset();
   });
 
   it('lists villages with their parent columns from path, LGD code and coordinates', async () => {
@@ -95,9 +99,36 @@ describe('<LevelMasterPage>', () => {
     }
     expect(list).toHaveBeenCalledWith(expect.objectContaining({ level: 'VILLAGE' }), expect.anything());
     expect(lastQuery()).not.toHaveProperty('ancestorId');
-    for (const h of ['State', 'Division', 'District', 'Taluka', 'LGD Code', 'Latitude', 'Longitude', 'Status']) {
+    for (const h of ['State', 'Division', 'District', 'Taluka', 'LGD Code', 'Latitude', 'Longitude', 'Status', 'Action']) {
       expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
     }
+    expect(screen.getAllByRole('columnheader')[0]).toHaveTextContent('Sr. No.');
+  });
+
+  it('switches a village off after confirming and back on directly; no Activate/Deactivate row action', async () => {
+    const wagholi = loc('v1', 'Wagholi', 'VILLAGE', [MH, PUNE_DIV, PUNE, HAVELI]);
+    list.mockResolvedValue({ data: [wagholi], meta });
+    const setStatus = vi.mocked(locationsApi.setStatus);
+    setStatus.mockReset().mockImplementation(async (id: string, isActive: boolean) => ({ ...wagholi, id, isActive, alsoDeactivated: 0 }));
+    const user = userEvent.setup();
+    renderAt(<VillagesPage />);
+    const actions = await screen.findByRole('group', { name: 'Actions for Wagholi' });
+    expect(within(actions).queryByRole('button', { name: 'Deactivate' })).not.toBeInTheDocument();
+    expect(within(actions).queryByRole('button', { name: 'Activate' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('switch', { name: 'Deactivate Village Wagholi' }));
+    expect(setStatus).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
+    await waitFor(() => expect(setStatus).toHaveBeenCalledWith('v1', false));
+    expect(toast.success).toHaveBeenCalledWith('Wagholi deactivated');
+
+    const on = await screen.findByRole('switch', { name: 'Activate Village Wagholi' });
+    expect(on).toHaveAttribute('aria-checked', 'false');
+    await user.click(on);
+    await waitFor(() => expect(setStatus).toHaveBeenCalledWith('v1', true));
+    expect(await screen.findByRole('switch', { name: 'Deactivate Village Wagholi' })).toHaveAttribute('aria-checked', 'true');
+    expect(toast.success).toHaveBeenCalledTimes(2);
   });
 
   it('shows — for a District directly under its State', async () => {
@@ -109,25 +140,24 @@ describe('<LevelMasterPage>', () => {
   });
 
   it('cascading filters send the deepest choice as ancestorId and reset the lower selects', async () => {
-    const user = userEvent.setup();
     renderAt(<TalukasPage />);
     await waitFor(() => expect(list).toHaveBeenCalled());
     const state = screen.getByRole('combobox', { name: 'Filter by State' });
     const district = screen.getByRole('combobox', { name: 'Filter by District' });
     expect(district).toBeDisabled();
 
-    await choose(user, state, 'Maharashtra');
+    await choose(state, 'Maharashtra');
     await waitFor(() => expect(lastQuery()).toMatchObject({ level: 'TALUKA', ancestorId: 's1' }));
 
     // With "All Divisions", the District filter offers the State's districts under its Divisions too.
-    await within(district).findByRole('option', { name: 'Mumbai' });
-    await choose(user, district, 'Pune');
+    await waitFor(() => expect(optionLabels(district)).toContain('Mumbai'));
+    await choose(district, 'Pune');
     await waitFor(() => expect(lastQuery()).toMatchObject({ ancestorId: 'd1' }));
 
-    await choose(user, state, 'Goa');
+    await choose(state, 'Goa');
     await waitFor(() => expect(lastQuery()).toMatchObject({ ancestorId: 's2' }));
-    expect(district).toHaveValue('');
-    expect(screen.getByRole('combobox', { name: 'Filter by Division' })).toHaveValue('');
+    expect(valueOf(district)).toBe('');
+    expect(valueOf(screen.getByRole('combobox', { name: 'Filter by Division' }))).toBe('');
   });
 
   it('adds a Village under the chosen Taluka with LGD code and coordinates', async () => {
@@ -135,10 +165,10 @@ describe('<LevelMasterPage>', () => {
     renderAt(<VillagesPage />);
     await user.click(await screen.findByRole('button', { name: /Add Village/ }));
     const dialog = await screen.findByRole('dialog');
-    await choose(user, within(dialog).getByLabelText('State'), 'Maharashtra');
-    await choose(user, within(dialog).getByLabelText('Division (optional)'), 'Pune Division');
-    await choose(user, within(dialog).getByLabelText('District'), 'Pune');
-    await choose(user, within(dialog).getByLabelText('Taluka'), 'Haveli');
+    await choose(within(dialog).getByLabelText('State'), 'Maharashtra');
+    await choose(within(dialog).getByLabelText('Division (optional)'), 'Pune Division');
+    await choose(within(dialog).getByLabelText('District'), 'Pune');
+    await choose(within(dialog).getByLabelText('Taluka'), 'Haveli');
     await user.type(within(dialog).getByLabelText('Name'), 'Wagholi');
     await user.type(within(dialog).getByLabelText('LGD Code (optional)'), '556677');
     await user.type(within(dialog).getByLabelText('Latitude (optional)'), '18.58');
@@ -159,9 +189,9 @@ describe('<LevelMasterPage>', () => {
     renderAt(<VillagesPage />);
     await user.click(await screen.findByRole('button', { name: /Add Village/ }));
     const dialog = await screen.findByRole('dialog');
-    await choose(user, within(dialog).getByLabelText('State'), 'Maharashtra');
-    await choose(user, within(dialog).getByLabelText('District'), 'Mumbai');
-    await choose(user, within(dialog).getByLabelText('Taluka'), 'Andheri');
+    await choose(within(dialog).getByLabelText('State'), 'Maharashtra');
+    await choose(within(dialog).getByLabelText('District'), 'Mumbai');
+    await choose(within(dialog).getByLabelText('Taluka'), 'Andheri');
     await user.type(within(dialog).getByLabelText('Name'), 'Versova');
     await user.type(within(dialog).getByLabelText('Latitude (optional)'), '19.1');
     await user.click(within(dialog).getByRole('button', { name: 'Add' }));
@@ -186,8 +216,8 @@ describe('<LevelMasterPage>', () => {
     renderAt(<DistrictsPage />);
     await user.click(await screen.findByRole('button', { name: /Add District/ }));
     const dialog = await screen.findByRole('dialog');
-    await choose(user, within(dialog).getByLabelText('State'), 'Maharashtra');
-    await within(within(dialog).getByLabelText('Division (optional)')).findByRole('option', { name: 'Pune Division' });
+    await choose(within(dialog).getByLabelText('State'), 'Maharashtra');
+    await waitFor(() => expect(optionLabels(within(dialog).getByLabelText('Division (optional)'))).toContain('Pune Division'));
     await user.type(within(dialog).getByLabelText('Name'), 'Thane');
     await user.type(within(dialog).getByLabelText('LGD Code (optional)'), '517');
     await user.click(within(dialog).getByRole('button', { name: 'Add' }));
@@ -201,7 +231,7 @@ describe('<LevelMasterPage>', () => {
     renderAt(<DistrictsPage />);
     await user.click(await screen.findByRole('button', { name: /Add District/ }));
     const dialog = await screen.findByRole('dialog');
-    await choose(user, within(dialog).getByLabelText('State'), 'Maharashtra');
+    await choose(within(dialog).getByLabelText('State'), 'Maharashtra');
     await user.type(within(dialog).getByLabelText('Name'), 'Thane');
     await user.click(within(dialog).getByRole('button', { name: 'Add' }));
     expect(await within(dialog).findByText('"Thane" already exists here')).toBeInTheDocument();
@@ -212,14 +242,14 @@ describe('<LevelMasterPage>', () => {
     get.mockResolvedValue({ ...loc('d1', 'Pune', 'DISTRICT', [MH, PUNE_DIV]), childLevels: ['TALUKA'] });
     const user = userEvent.setup();
     renderAt(<TalukasPage />);
-    await choose(user, screen.getByRole('combobox', { name: 'Filter by State' }), 'Maharashtra');
-    await choose(user, screen.getByRole('combobox', { name: 'Filter by District' }), 'Pune');
+    await choose(screen.getByRole('combobox', { name: 'Filter by State' }), 'Maharashtra');
+    await choose(screen.getByRole('combobox', { name: 'Filter by District' }), 'Pune');
     await user.click(screen.getByRole('button', { name: /Add Taluka/ }));
     const dialog = await screen.findByRole('dialog');
     expect(get).toHaveBeenCalledWith('d1');
-    await waitFor(() => expect(within(dialog).getByLabelText('District')).toHaveValue('d1'));
-    expect(within(dialog).getByLabelText('State')).toHaveValue('s1');
-    expect(within(dialog).getByLabelText('Division (optional)')).toHaveValue('dv1');
+    await waitFor(() => expect(valueOf(within(dialog).getByLabelText('District'))).toBe('d1'));
+    expect(valueOf(within(dialog).getByLabelText('State'))).toBe('s1');
+    expect(valueOf(within(dialog).getByLabelText('Division (optional)'))).toBe('dv1');
   });
 
   it('edits a Village with its parent selects read-only', async () => {
@@ -229,8 +259,7 @@ describe('<LevelMasterPage>', () => {
     });
     const user = userEvent.setup();
     renderAt(<VillagesPage />);
-    await user.click(await screen.findByRole('button', { name: 'Actions for Wagholi' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    await user.click(within(await screen.findByRole('group', { name: 'Actions for Wagholi' })).getByRole('button', { name: 'Edit' }));
     const dialog = await screen.findByRole('dialog');
     for (const [label, value] of [
       ['State', 's1'],
@@ -240,7 +269,7 @@ describe('<LevelMasterPage>', () => {
     ]) {
       const select = within(dialog).getByLabelText(label!);
       expect(select).toBeDisabled();
-      expect(select).toHaveValue(value);
+      expect(valueOf(select)).toBe(value);
     }
     const lng = within(dialog).getByLabelText('Longitude (optional)');
     await user.clear(lng);

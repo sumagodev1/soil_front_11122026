@@ -1,23 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import {
-  ArchiveRestore,
-  Ban,
-  CheckCircle2,
-  FileCheck2,
-  FilePen,
-  GitBranch,
-  GraduationCap,
-  Link2,
-  LogIn,
-  LogOut,
-  MapPin,
-  Pencil,
-  Plus,
-  PowerOff,
-  Trash2,
-} from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router';
+import { FileCheck2, FilePen, GitBranch, GraduationCap, Link2, LogIn, LogOut, MapPin, Pencil, Plus, PowerOff, Trash2 } from 'lucide-react';
 import { toApiError } from '@/api/errors';
 import { LEVEL_LABEL } from '@/api/locations.api';
+import type { CreateProfileFor } from '@/api/profileLinks.api';
 import {
   ACCOUNT_STATUS_LABEL,
   distributorsApi,
@@ -33,7 +19,6 @@ import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { DataTable, type Column } from '@/components/common/DataTable';
-import { LiveDeletedToggle, useLiveOrDeleted } from '@/components/common/LiveDeletedToggle';
 import { Modal } from '@/components/common/Modal';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Pagination } from '@/components/common/Pagination';
@@ -41,13 +26,13 @@ import { ResetFiltersButton } from '@/components/common/ResetFiltersButton';
 import { RowActions, type RowAction } from '@/components/common/RowActions';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Select } from '@/components/common/Select';
+import { StatusToggle } from '@/components/common/StatusToggle';
 import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
 import { useCan } from '@/features/access/useCan';
 import { useAsync } from '@/hooks/useAsync';
 import { useListQuery } from '@/hooks/useListQuery';
 import { EducationModal } from '@/pages/content/ContentDialogs';
-import { formatDateTime } from '@/lib/format';
 import {
   AreaListPicker,
   cleanMobile,
@@ -62,7 +47,7 @@ import { AreasModal, ChangeParentModal } from './DistributorWizards';
 import { CorrectProfileModal } from './CorrectProfileModal';
 import { ProfileReviewModal } from './DistributorVerificationDialogs';
 
-const FILTERS = ['status', 'verification', 'tierId', 'show'] as const;
+const FILTERS = ['status', 'verification', 'tierId'] as const;
 const ACCOUNT_FILTER = (Object.keys(ACCOUNT_STATUS_LABEL) as AccountStatus[]).map((s) => ({ value: s, label: ACCOUNT_STATUS_LABEL[s] }));
 const VERIFICATION_FILTER = Object.entries(VERIFICATION_LABEL).map(([value, label]) => ({ value, label: `Profile: ${label}` }));
 const MAIN_COMPANY = 'SCT Main Company';
@@ -81,13 +66,8 @@ function tierAncestors(tiers: Tier[], id: string): string[] {
 /** SCT Distributor profiles: tier, parent Distributor, areas and approval. Uses the RBAC permissions distributors:*. */
 export function DistributorsPage() {
   const { can } = useCan();
-  const [view, setView] = useLiveOrDeleted(can('distributors:delete'));
-  const deletedView = view === 'deleted';
   const list = useListQuery<Distributor>({
-    fetcher: (q, signal) => {
-      const { show, ...rest } = q;
-      return distributorsApi.list({ ...rest, ...(show === 'deleted' ? { deleted: 'true' } : {}) }, signal);
-    },
+    fetcher: (q, signal) => distributorsApi.list(q, signal),
     defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
     defaultLimit: 20,
     filterKeys: FILTERS,
@@ -107,9 +87,24 @@ export function DistributorsPage() {
   const [education, setEducation] = useState<Distributor | null>(null);
   const [moving, setMoving] = useState<Distributor | null>(null);
   const [areasOf, setAreasOf] = useState<Distributor | null>(null);
-  const [restoring, setRestoring] = useState<Distributor | null>(null);
   const [business, setBusiness] = useState<Distributor | null>(null);
   const [correcting, setCorrecting] = useState<Distributor | null>(null);
+  /** "Create distributor profile" from Access Control → Users: the login user the new profile is created for. */
+  const [createFor, setCreateFor] = useState<CreateProfileFor | null>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  // Read the router state once: open the prefilled create form, then clear the state so a refresh does not reopen it.
+  useEffect(() => {
+    const cf = (location.state as { createFor?: CreateProfileFor } | null)?.createFor;
+    if (!cf) return;
+    if (can('distributors:create')) {
+      setCreateFor(cf);
+      setEditing('new');
+    }
+    navigate(location.pathname, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const columns = useMemo<Column<Distributor>[]>(() => {
     const act = (d: Distributor, action: StatusAction) => () => setActing({ d, action });
@@ -162,26 +157,78 @@ export function DistributorsPage() {
       { key: 'officer', header: 'Officer', cell: (d) => d.officer?.name ?? <span className="text-slate-400">—</span> },
       { key: 'user', header: 'Login user', cell: (d) => <LinkedUserCell user={d.user} /> },
     ];
-    if (deletedView) {
-      cols.push({
-        key: 'deletedAt',
-        header: 'Deleted',
-        cell: (d) => <span className="whitespace-nowrap text-slate-600">{formatDateTime(d.deletedAt)}</span>,
-      });
-    } else {
-      cols.push({
-        key: 'status',
-        header: 'Status',
-        cell: (d) => (
+    cols.push({
+      key: 'status',
+      header: 'Status',
+      cell: (d) => {
+        const name = d.businessName;
+        const badges = (
           <DistributorStatusBadges
             account={d.accountStatus}
             verification={d.verificationStatus}
             reason={d.statusReason}
             loginEnabled={d.loginEnabled}
           />
-        ),
-      });
-    }
+        );
+        if (d.accountStatus === 'PENDING_ACTIVATION') {
+          // Off -> on is the activation (distributors:approve); the parent must be active first.
+          const parentInactive = !!d.parent && d.parent.accountStatus !== 'ACTIVE';
+          return (
+            <StatusToggle
+              active={false}
+              entityLabel={name}
+              switchLabel={`Activate ${name}`}
+              stateText={badges}
+              notify={false}
+              readOnly={!can('distributors:approve')}
+              disabled={parentInactive}
+              disabledReason={parentInactive ? `Activate the parent ${d.parent!.businessName} first.` : undefined}
+              onToggle={() => {
+                act(d, {
+                  label: 'Activate',
+                  change: { status: 'ACTIVE' },
+                  tone: 'primary',
+                  message: 'The account becomes active and the Distributor can use the app. Profile verification is separate.',
+                })();
+                return Promise.resolve();
+              }}
+            />
+          );
+        }
+        const active = d.accountStatus === 'ACTIVE';
+        return (
+          <StatusToggle
+            active={active}
+            entityLabel={name}
+            switchLabel={`${active ? 'Suspend' : 'Reactivate'} ${name}`}
+            stateText={badges}
+            notify={false}
+            readOnly={!can('distributors:edit')}
+            onToggle={() => {
+              act(
+                d,
+                active
+                  ? {
+                      label: 'Suspend',
+                      change: { status: 'SUSPENDED' },
+                      reason: true,
+                      tone: 'danger',
+                      message: 'The Distributor cannot use the app and all their sessions end now. Data is kept.',
+                    }
+                  : {
+                      label: 'Reactivate',
+                      change: { status: 'ACTIVE' },
+                      reason: d.accountStatus === 'DEACTIVATED',
+                      tone: 'primary',
+                      message: 'The account becomes active again.',
+                    },
+              )();
+              return Promise.resolve();
+            }}
+          />
+        );
+      },
+    });
     cols.push({
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
@@ -189,97 +236,58 @@ export function DistributorsPage() {
       cell: (d) => {
         const noEdit = !can('distributors:edit');
         const hasDependants = d.subordinateCount + d.farmerCount > 0;
-        const actions: RowAction[] = deletedView
-          ? [{ label: 'Restore', icon: ArchiveRestore, hidden: !can('distributors:delete'), onClick: () => setRestoring(d) }]
-          : [
-              {
-                label: 'Activate',
-                icon: CheckCircle2,
-                hidden: d.accountStatus !== 'PENDING_ACTIVATION' || !can('distributors:approve'),
-                disabled: !!d.parent && d.parent.accountStatus !== 'ACTIVE',
-                hint: d.parent && d.parent.accountStatus !== 'ACTIVE' ? `Activate the parent ${d.parent.businessName} first.` : undefined,
-                onClick: act(d, {
-                  label: 'Activate',
-                  change: { status: 'ACTIVE' },
-                  tone: 'primary',
-                  message: 'The account becomes active and the Distributor can use the app. Profile verification is separate.',
-                }),
-              },
-              { label: 'Edit', icon: Pencil, hidden: noEdit, onClick: () => setEditing(d) },
-              { label: 'Business profile', icon: FileCheck2, hidden: !can('distributors:view'), onClick: () => setBusiness(d) },
-              {
-                label: 'Correct business profile',
-                icon: FilePen,
-                // The form loads the full profile (GET needs distributors:view).
-                hidden: noEdit || !can('distributors:view'),
-                onClick: () => setCorrecting(d),
-              },
-              { label: 'Areas', icon: MapPin, onClick: () => setAreasOf(d) },
-              { label: 'Education', icon: GraduationCap, hidden: !can('edu_distributor:view'), onClick: () => setEducation(d) },
-              { label: 'Change parent', icon: GitBranch, hidden: noEdit || !d.parentId, onClick: () => setMoving(d) },
-              { label: d.user ? 'Change login user' : 'Link login user', icon: Link2, hidden: noEdit, onClick: () => setLinking(d) },
-              {
-                label: 'Suspend',
-                icon: Ban,
-                hidden: noEdit || d.accountStatus !== 'ACTIVE',
-                onClick: act(d, {
-                  label: 'Suspend',
-                  change: { status: 'SUSPENDED' },
-                  reason: true,
-                  tone: 'danger',
-                  message: 'The Distributor cannot use the app and all their sessions end now. Data is kept.',
-                }),
-              },
-              {
-                label: 'Deactivate',
-                icon: PowerOff,
-                danger: true,
-                hidden: noEdit || d.accountStatus === 'DEACTIVATED',
-                onClick: act(d, {
-                  label: 'Deactivate',
-                  change: { status: 'DEACTIVATED' },
-                  reason: true,
-                  tone: 'danger',
-                  message: 'The account is closed and all sessions end now. History stays; it can be reactivated later.',
-                }),
-              },
-              {
-                label: 'Reactivate',
-                icon: CheckCircle2,
-                hidden: noEdit || (d.accountStatus !== 'SUSPENDED' && d.accountStatus !== 'DEACTIVATED'),
-                onClick: act(d, {
-                  label: 'Reactivate',
-                  change: { status: 'ACTIVE' },
-                  reason: d.accountStatus === 'DEACTIVATED',
-                  tone: 'primary',
-                  message: 'The account becomes active again.',
-                }),
-              },
-              {
-                label: d.loginEnabled ? 'Turn login off' : 'Turn login on',
-                icon: d.loginEnabled ? LogOut : LogIn,
-                hidden: noEdit,
-                onClick: act(d, {
-                  label: d.loginEnabled ? 'Turn login off' : 'Turn login on',
-                  change: { loginEnabled: !d.loginEnabled },
-                  message: d.loginEnabled ? 'Turning login off ends all sessions now.' : 'The Distributor may sign in again.',
-                }),
-              },
-              {
-                label: 'Delete',
-                icon: Trash2,
-                danger: true,
-                hidden: !can('distributors:delete'),
-                disabled: hasDependants,
-                hint: hasDependants ? `Has ${d.subordinateCount} subordinate(s) and ${d.farmerCount} farmer(s).` : undefined,
-                onClick: () => setDeleting(d),
-              },
-            ];
+        const actions: RowAction[] = [
+          { label: 'Edit', icon: Pencil, hidden: noEdit, onClick: () => setEditing(d) },
+          { label: 'Business profile', icon: FileCheck2, hidden: !can('distributors:view'), onClick: () => setBusiness(d) },
+          {
+            label: 'Correct business profile',
+            icon: FilePen,
+            // The form loads the full profile (GET needs distributors:view).
+            hidden: noEdit || !can('distributors:view'),
+            onClick: () => setCorrecting(d),
+          },
+          { label: 'Areas', icon: MapPin, onClick: () => setAreasOf(d) },
+          { label: 'Education', icon: GraduationCap, hidden: !can('edu_distributor:view'), onClick: () => setEducation(d) },
+          { label: 'Change parent', icon: GitBranch, hidden: noEdit || !d.parentId, onClick: () => setMoving(d) },
+          { label: d.user ? 'Change login user' : 'Link login user', icon: Link2, hidden: noEdit, onClick: () => setLinking(d) },
+          {
+            label: 'Deactivate',
+            icon: PowerOff,
+            danger: true,
+            hidden: noEdit || d.accountStatus === 'DEACTIVATED',
+            onClick: act(d, {
+              label: 'Deactivate',
+              change: { status: 'DEACTIVATED' },
+              reason: true,
+              tone: 'danger',
+              message: 'The account is closed and all sessions end now. History stays; it can be reactivated later.',
+            }),
+          },
+          {
+            label: d.loginEnabled ? 'Turn login off' : 'Turn login on',
+            icon: d.loginEnabled ? LogOut : LogIn,
+            hidden: noEdit,
+            onClick: act(d, {
+              label: d.loginEnabled ? 'Turn login off' : 'Turn login on',
+              change: { loginEnabled: !d.loginEnabled },
+              message: d.loginEnabled ? 'Turning login off ends all sessions now.' : 'The Distributor may sign in again.',
+            }),
+          },
+          {
+            label: 'Delete',
+            icon: Trash2,
+            danger: true,
+            hidden: !can('distributors:delete'),
+            disabled: hasDependants,
+            hint: hasDependants ? `Has ${d.subordinateCount} subordinate(s) and ${d.farmerCount} farmer(s).` : undefined,
+            onClick: () => setDeleting(d),
+          },
+        ];
         return <RowActions label={`Actions for ${d.businessName}`} actions={actions} />;
       },
     });
     return cols;
-  }, [can, deletedView]);
+  }, [can]);
 
   return (
     <>
@@ -287,7 +295,6 @@ export function DistributorsPage() {
         title="Distributors"
         description="Distributors at each tier, under a parent Distributor or the SCT Main Company. New accounts wait for activation; business profile verification is tracked separately."
         actions={
-          !deletedView &&
           can('distributors:create') && (
             <Button onClick={() => setEditing('new')}>
               <Plus className="size-4" /> New distributor
@@ -302,37 +309,29 @@ export function DistributorsPage() {
           onChange={(search) => setParams({ search })}
           placeholder="Search name, mobile, GSTIN or code"
         />
-        {!deletedView && (
-          <Select
-            className="w-44"
-            placeholder="All account statuses"
-            options={ACCOUNT_FILTER}
-            value={params.filters.status}
-            onChange={(e) => setParams({ filters: { status: e.target.value } })}
-          />
-        )}
-        {!deletedView && (
-          <Select
-            className="w-52"
-            placeholder="All profile statuses"
-            options={VERIFICATION_FILTER}
-            value={params.filters.verification}
-            onChange={(e) => setParams({ filters: { verification: e.target.value } })}
-          />
-        )}
         <Select
+          className="w-44"
+          placeholder="All account statuses"
+          options={ACCOUNT_FILTER}
+          value={params.filters.status}
+          onChange={(e) => setParams({ filters: { status: e.target.value } })}
+        />
+        <Select
+          className="w-52"
+          placeholder="All profile statuses"
+          options={VERIFICATION_FILTER}
+          value={params.filters.verification}
+          onChange={(e) => setParams({ filters: { verification: e.target.value } })}
+        />
+        <Select
+          searchable
           className="w-40"
           placeholder="All tiers"
           options={(tiers.data ?? []).map((t) => ({ value: t.id, label: t.name }))}
           value={params.filters.tierId}
           onChange={(e) => setParams({ filters: { tierId: e.target.value } })}
         />
-        <ResetFiltersButton active={list.hasFilters(['show'])} onClick={() => list.clearFilters(['show'])} />
-        {can('distributors:delete') && (
-          <div className="ml-auto">
-            <LiveDeletedToggle value={view} onChange={setView} liveLabel="Distributors" />
-          </div>
-        )}
+        <ResetFiltersButton active={list.hasFilters()} onClick={() => list.clearFilters()} />
       </div>
       <DataTable
         columns={columns}
@@ -343,8 +342,8 @@ export function DistributorsPage() {
         onRetry={reload}
         sort={{ sortBy: params.sortBy, sortOrder: params.sortOrder }}
         onSortChange={(s) => setParams(s)}
-        emptyTitle={deletedView ? 'No deleted distributors' : 'No distributors found'}
-        emptyText={list.hasFilters(['show']) || params.search ? 'Try a different search or filter.' : undefined}
+        emptyTitle="No distributors found"
+        emptyText={list.hasFilters() || params.search ? 'Try a different search or filter.' : undefined}
         footer={
           list.meta && (
             <Pagination meta={list.meta} onPageChange={(page) => setParams({ page })} onLimitChange={(limit) => setParams({ limit })} />
@@ -354,8 +353,12 @@ export function DistributorsPage() {
 
       <DistributorFormModal
         distributor={editing}
+        createFor={editing === 'new' ? createFor : null}
         tiers={tiers.data ?? []}
-        onClose={() => setEditing(null)}
+        onClose={() => {
+          setEditing(null);
+          setCreateFor(null);
+        }}
         onSaved={editing === 'new' ? showNewest : reload}
       />
       <LinkUserModal
@@ -397,7 +400,7 @@ export function DistributorsPage() {
         message={
           deleting && (
             <>
-              Delete <strong>{deleting.businessName}</strong> ({deleting.code})? You can restore it from the Deleted list.
+              Delete <strong>{deleting.businessName}</strong> ({deleting.code})?
             </>
           )
         }
@@ -407,42 +410,33 @@ export function DistributorsPage() {
           reload();
         }}
       />
-      <ConfirmDialog
-        open={!!restoring}
-        onClose={() => setRestoring(null)}
-        title="Restore distributor"
-        confirmLabel="Restore"
-        tone="primary"
-        message={
-          restoring && (
-            <>
-              Restore <strong>{restoring.businessName}</strong>? An active account comes back suspended.
-            </>
-          )
-        }
-        onConfirm={async () => {
-          await distributorsApi.restore(restoring!.id);
-          toast.success(`${restoring!.businessName} restored`);
-          reload();
-        }}
-      />
     </>
   );
 }
 
+/** A user's phone, only when it is a valid 10-digit mobile. */
+function prefillMobile(phone: string | null | undefined): string {
+  const m = phone ? cleanMobile(phone) : '';
+  return MOBILE_RE.test(m) ? m : '';
+}
+
 function DistributorFormModal({
   distributor,
+  createFor = null,
   tiers,
   onClose,
   onSaved,
 }: {
   distributor: Distributor | 'new' | null;
+  /** New profile for this login user: owner name, email and mobile come prefilled and the user is linked on create. */
+  createFor?: CreateProfileFor | null;
   tiers: Tier[];
   onClose: () => void;
   onSaved: () => void;
 }) {
   const editing = distributor && distributor !== 'new' ? distributor : null;
   const open = !!distributor;
+  const linkFor = editing ? null : createFor;
   const parents = useAsync(() => distributorsApi.options(), [open], open);
   const officers = useAsync(() => officersApi.options(), [open], open);
   const [tierId, setTierId] = useState('');
@@ -465,9 +459,9 @@ function DistributorFormModal({
     setTierId(editing?.tierId ?? '');
     setParentId(editing?.parentId ?? '');
     setBusinessName(editing?.businessName ?? '');
-    setOwnerName(editing?.ownerName ?? '');
-    setMobile(editing?.mobile ?? '');
-    setEmail(editing?.email ?? '');
+    setOwnerName(editing?.ownerName ?? (linkFor ? [linkFor.firstName, linkFor.lastName].filter(Boolean).join(' ') : ''));
+    setMobile(editing?.mobile ?? prefillMobile(linkFor?.mobile));
+    setEmail(editing?.email ?? linkFor?.email ?? '');
     setGstin(editing?.gstin ?? '');
     setOfficerId(editing?.officerId ?? '');
     setAreas(editing?.areas ?? []);
@@ -523,7 +517,14 @@ function DistributorFormModal({
         longitude: lng.trim() ? Number(lng) : null,
       };
       if (editing) await distributorsApi.update(editing.id, body);
-      else await distributorsApi.create({ ...body, tierId, parentId: parentId || null, areaIds: areas.map((a) => a.id) });
+      else
+        await distributorsApi.create({
+          ...body,
+          tierId,
+          parentId: parentId || null,
+          areaIds: areas.map((a) => a.id),
+          ...(linkFor ? { userId: linkFor.userId } : {}),
+        });
       toast.success(editing ? 'Distributor updated' : `${body.businessName} created. It waits for activation.`);
       onSaved();
       onClose();
@@ -554,8 +555,14 @@ function DistributorFormModal({
     >
       <form id="distributor-form" onSubmit={onSubmit} noValidate className="space-y-4">
         {error && <Alert tone="error">{error}</Alert>}
+        {linkFor && (
+          <Alert>
+            Login user <strong>{linkFor.username}</strong> will be linked.
+          </Alert>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Select
+            searchable
             label="Tier"
             required={!editing}
             placeholder="Choose a tier"
@@ -576,6 +583,7 @@ function DistributorFormModal({
             <TextField label="Under" value={MAIN_COMPANY} disabled hint="A top tier sits directly under the SCT Main Company." />
           ) : (
             <Select
+              searchable
               label="Parent distributor"
               required={!!tier?.parentId}
               placeholder={
@@ -630,6 +638,7 @@ function DistributorFormModal({
             maxLength={15}
           />
           <Select
+            searchable
             label="SCT officer (optional)"
             placeholder="No officer"
             options={(officers.data ?? []).map((o) => ({ value: o.id, label: `${o.name}${o.designation ? ` (${o.designation})` : ''}` }))}

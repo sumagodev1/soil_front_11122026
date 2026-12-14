@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ApiError } from '@/api/errors';
 import type { Recognition, RecognitionDetail, RecognitionOfficer, RecognitionPreview } from '@/api/officerOps.api';
+import { chooseValue, optionLabels } from '@/test/select';
 
 const meta = { page: 1, limit: 20, total: 1, totalPages: 1 };
 const officerRef = {
@@ -124,8 +125,12 @@ function renderAt(url = '/field/recognition') {
 const lastQuery = () => list.mock.calls.at(-1)![0] as Record<string, unknown>;
 
 async function fillForm(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) {
-  await waitFor(() => expect(within(dialog).getByRole('option', { name: /Asha Patil/ })).toBeInTheDocument());
-  await user.selectOptions(within(dialog).getByLabelText('Recognised officer'), 'of1');
+  await waitFor(() =>
+    expect(optionLabels(within(dialog).getByLabelText('Recognised officer'))).toEqual(
+      expect.arrayContaining([expect.stringMatching(/Asha Patil/)]),
+    ),
+  );
+  chooseValue(within(dialog).getByLabelText('Recognised officer'), 'of1');
   await user.type(within(dialog).getByLabelText('Period'), 'November 2026');
   await user.type(within(dialog).getByLabelText('Title'), 'Outstanding field work');
   await user.type(within(dialog).getByLabelText('Message'), 'Asha visited 120 farmers this month.');
@@ -157,9 +162,11 @@ describe('<RecognitionPage>', () => {
 
     await user.selectOptions(screen.getByLabelText('Category'), 'EMPLOYEE_OF_THE_YEAR');
     await waitFor(() =>
-      expect(within(screen.getByLabelText('Recognised officer')).getByRole('option', { name: /Meena Kale/ })).toBeInTheDocument(),
+      expect(optionLabels(screen.getByLabelText('Recognised officer'))).toEqual(
+        expect.arrayContaining([expect.stringMatching(/Meena Kale/)]),
+      ),
     );
-    await user.selectOptions(screen.getByLabelText('Recognised officer'), 'of3');
+    chooseValue(screen.getByLabelText('Recognised officer'), 'of3');
     fireEvent.change(screen.getByLabelText(/Sent from/), { target: { value: '2026-11-01' } });
     await waitFor(() => expect(lastQuery()).toMatchObject({ category: 'EMPLOYEE_OF_THE_YEAR', officerId: 'of3', from: '2026-11-01' }));
     expect(router.state.location.search).toContain('category=EMPLOYEE_OF_THE_YEAR');

@@ -46,12 +46,17 @@ const product: Product = {
 };
 
 const setPrices = vi.fn();
+const setStatus = vi.fn();
+const setPackStatus = vi.fn();
+let listed: Product = product;
 vi.mock('@/api/products.api', async (orig) => ({
   ...(await orig<typeof import('@/api/products.api')>()),
   productsApi: {
-    list: vi.fn(async () => ({ data: [product], meta })),
-    get: vi.fn(async () => ({ ...product, tiers: cols })),
+    list: vi.fn(async () => ({ data: [listed], meta })),
+    get: vi.fn(async () => ({ ...listed, tiers: cols })),
     setPrices: (...a: unknown[]) => setPrices(...a),
+    setStatus: (...a: unknown[]) => setStatus(...a),
+    setPackStatus: (...a: unknown[]) => setPackStatus(...a),
   },
 }));
 vi.mock('@/api/masters.api', async (orig) => ({
@@ -64,7 +69,12 @@ vi.mock('@/components/feedback/toast', () => ({ toast: { success: vi.fn(), error
 const { ProductsPage } = await import('./ProductsPage');
 
 describe('<ProductsPage>', () => {
-  beforeEach(() => setPrices.mockReset().mockResolvedValue({ product: { ...product, pricingComplete: true }, warnings: [] }));
+  beforeEach(() => {
+    listed = product;
+    setPrices.mockReset().mockResolvedValue({ product: { ...product, pricingComplete: true }, warnings: [] });
+    setStatus.mockReset();
+    setPackStatus.mockReset();
+  });
 
   it('asks for the newest product first and marks the mandatory fields of New product', async () => {
     const { productsApi } = await import('@/api/products.api');
@@ -88,8 +98,14 @@ describe('<ProductsPage>', () => {
     render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <ProductsPage /> }])} />);
     expect(await screen.findByText('Soil Charger')).toBeInTheDocument();
     expect(within(screen.getByRole('table')).getByText('Pricing incomplete')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Actions for Soil Charger' }));
-    await user.click(await screen.findByRole('menuitem', { name: /Prices & pack sizes/ }));
+    // An inactive product with incomplete prices cannot be switched on yet.
+    const toggle = screen.getByRole('switch', { name: 'Activate Soil Charger' });
+    expect(toggle).toBeDisabled();
+    expect(toggle).toHaveAttribute('title', 'Complete the prices of every active pack first.');
+    expect(screen.queryByRole('button', { name: 'Activate' })).not.toBeInTheDocument();
+    await user.click(
+      within(screen.getByRole('group', { name: 'Actions for Soil Charger' })).getByRole('button', { name: 'Prices & pack sizes' }),
+    );
     const dialog = await screen.findByRole('dialog');
     await user.type(await within(dialog).findByLabelText('Company / Base price (₹)'), '100');
     await user.type(within(dialog).getByLabelText('DSC Price (21%) (₹)'), '120');
@@ -109,5 +125,37 @@ describe('<ProductsPage>', () => {
         ],
       }),
     );
+  });
+
+  it('switches an active product off only after the confirmation, with no Deactivate row action', async () => {
+    listed = { ...product, isActive: true, pricingComplete: true, packs: [{ ...product.packs[0]!, pricingComplete: true }] };
+    setStatus.mockResolvedValue({ ...listed, isActive: false });
+    const user = userEvent.setup();
+    render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <ProductsPage /> }])} />);
+    expect(await screen.findByText('Soil Charger')).toBeInTheDocument();
+    const actions = screen.getByRole('group', { name: 'Actions for Soil Charger' });
+    expect(within(actions).queryByRole('button', { name: 'Deactivate' })).not.toBeInTheDocument();
+    const toggle = screen.getByRole('switch', { name: 'Deactivate Soil Charger' });
+    expect(toggle).toBeEnabled();
+    await user.click(toggle);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/no longer offered for ordering/)).toBeInTheDocument();
+    expect(setStatus).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
+    expect(setStatus).toHaveBeenCalledWith('p1', false);
+    expect(await screen.findByRole('switch', { name: 'Activate Soil Charger' })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('switches a pack size on and off from the prices dialog', async () => {
+    setPackStatus.mockResolvedValue({ ...product, packs: [{ ...product.packs[0]!, isActive: false }] });
+    const user = userEvent.setup();
+    render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <ProductsPage /> }])} />);
+    await user.click(
+      within(await screen.findByRole('group', { name: 'Actions for Soil Charger' })).getByRole('button', { name: 'Prices & pack sizes' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await user.click(await within(dialog).findByRole('switch', { name: 'Deactivate pack 500 ml' }));
+    expect(setPackStatus).toHaveBeenCalledWith('p1', 'k1', false);
+    expect(await within(dialog).findByRole('switch', { name: 'Activate pack 500 ml' })).toHaveAttribute('aria-checked', 'false');
   });
 });

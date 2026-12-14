@@ -285,6 +285,7 @@ export function OrdersPage() {
         />
         {can('tiers:list') && (
           <Select
+            searchable
             className="w-44"
             aria-label="Buyer tier"
             placeholder="All tiers"
@@ -298,6 +299,7 @@ export function OrdersPage() {
         )}
         {canLocations && (
           <Select
+            searchable
             className="w-44"
             aria-label="Delivery division"
             placeholder="All divisions"

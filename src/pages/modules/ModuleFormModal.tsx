@@ -148,6 +148,7 @@ export function ModuleFormModal({ target, onClose, tree, actions, onSaved }: Pro
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             label="Code"
+            required={!editing}
             value={code}
             disabled={!!editing}
             onChange={(e) => setCode(e.target.value.toLowerCase().replace(/\s+/g, '_'))}
@@ -157,6 +158,7 @@ export function ModuleFormModal({ target, onClose, tree, actions, onSaved }: Pro
           />
           <TextField
             label="Name"
+            required
             value={name}
             maxLength={100}
             onChange={(e) => setName(e.target.value)}
@@ -164,6 +166,7 @@ export function ModuleFormModal({ target, onClose, tree, actions, onSaved }: Pro
             autoFocus={!!editing}
           />
           <Select
+            searchable
             label="Parent module"
             placeholder="None (top level)"
             options={parentOptions}

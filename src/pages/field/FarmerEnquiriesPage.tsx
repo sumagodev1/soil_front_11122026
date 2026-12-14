@@ -180,6 +180,7 @@ export function FarmerEnquiriesPage() {
         />
         <OfficerSelect officers={officers.data} value={f.officerId} onChange={(officerId) => setFilter({ officerId })} />
         <Select
+          searchable
           className="w-48"
           aria-label="District"
           placeholder="All districts"
@@ -193,6 +194,7 @@ export function FarmerEnquiriesPage() {
         />
         {canLocations && f.districtId && (
           <Select
+            searchable
             className="w-44"
             aria-label="Taluka"
             placeholder={talukas.loading ? 'Loading talukas…' : 'All talukas'}

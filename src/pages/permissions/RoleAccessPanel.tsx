@@ -49,6 +49,7 @@ export function RoleAccessPanel() {
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
         <div className="w-full sm:w-80">
           <Select
+            searchable
             label="Role"
             options={list.map((r) => ({
               value: r.id,

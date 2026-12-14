@@ -1,7 +1,7 @@
 import type { User } from '@/api/users.api';
 import { SUPER_ADMIN_ROLE, useActor } from '@/features/access/useActor';
 
-export type UserAction = 'view' | 'edit' | 'status' | 'roles' | 'reset_password' | 'unlock' | 'delete' | 'restore';
+export type UserAction = 'view' | 'edit' | 'status' | 'roles' | 'reset_password' | 'unlock' | 'delete';
 
 /**
  * What the signed-in user may do to one user record, with the reason when not.
@@ -14,7 +14,7 @@ export function useUserRules() {
   const actor = useActor();
 
   return (u: User, action: UserAction): { allowed: boolean; reason?: string } => {
-    const key = action === 'view' ? 'users:view' : action === 'delete' || action === 'restore' ? 'users:delete' : 'users:edit';
+    const key = action === 'view' ? 'users:view' : action === 'delete' ? 'users:delete' : 'users:edit';
     if (!actor.canOn(key, u.createdById)) {
       return { allowed: false, reason: actor.can(key) ? 'You can only manage users you created' : `Requires ${key}` };
     }

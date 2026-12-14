@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ApiError } from '@/api/errors';
 import type { AreaAlert, AreaAlertDetail, AreaAlertSale } from '@/api/monitoring.api';
+import { chooseValue, optionLabels } from '@/test/select';
 
 const meta = { page: 1, limit: 20, total: 2, totalPages: 1 };
 const distA = { id: 'dA', code: 'DST-000001', businessName: 'Patil Agro', ownerName: 'Ramesh Patil', tier: { id: 't1', name: 'Dealer' } };
@@ -169,15 +170,13 @@ describe('<AreaAlertsPage>', () => {
     expect(lastQuery()).toMatchObject({ type: 'OUTSIDE_AREA,CROSS_AREA' });
     await user.selectOptions(screen.getByLabelText('Review status'), 'REVIEWED');
     expect(lastQuery()).toMatchObject({ reviewStatus: 'REVIEWED' });
-    await waitFor(() =>
-      expect(within(screen.getByLabelText('Distributor')).getByRole('option', { name: 'Patil Agro (DST-000001)' })).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Distributor'))).toContain('Patil Agro (DST-000001)'));
     // Every alert has a Distributor: no "None" choice.
-    expect(within(screen.getByLabelText('Distributor')).queryByRole('option', { name: /None/ })).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Distributor'), 'dA');
+    expect(optionLabels(screen.getByLabelText('Distributor'))).not.toEqual(expect.arrayContaining([expect.stringMatching(/None/)]));
+    chooseValue(screen.getByLabelText('Distributor'), 'dA');
     expect(lastQuery()).toMatchObject({ distributorId: 'dA' });
-    await waitFor(() => expect(within(screen.getByLabelText('Role')).getByRole('option', { name: 'Dealer' })).toBeInTheDocument());
-    await user.selectOptions(screen.getByLabelText('Role'), 't1');
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Role'))).toContain('Dealer'));
+    chooseValue(screen.getByLabelText('Role'), 't1');
     expect(lastQuery()).toMatchObject({ tierId: 't1' });
     await user.type(within(screen.getByRole('group', { name: 'Sale date' })).getByLabelText('Sale date from'), '2026-12-01');
     expect(lastQuery()).toMatchObject({ from: '2026-12-01' });

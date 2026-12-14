@@ -60,6 +60,7 @@ export function DistributorDashboardView() {
       >
         {can('tiers:list') && (
           <Select
+            searchable
             className="w-44"
             aria-label="Role"
             placeholder="All roles"

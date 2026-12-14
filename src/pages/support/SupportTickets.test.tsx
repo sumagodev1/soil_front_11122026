@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { ReactElement } from 'react';
 import { ApiError } from '@/api/errors';
+import { chooseValue, optionLabels, valueOf } from '@/test/select';
 import type { SupportTicket, SupportTicketDetail, TicketAssignee, TicketCounts, TicketTypeRule } from '@/api/support.api';
 
 const meta = { page: 1, limit: 20, total: 2, totalPages: 1 };
@@ -232,29 +233,25 @@ describe('<SupportTicketsPage>', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Repeated complaints only' }));
     expect(lastQuery()).toMatchObject({ repeated: 'true' });
 
-    await waitFor(() =>
-      expect(within(screen.getByLabelText('Type')).getByRole('option', { name: 'Query: Schedule Query' })).toBeInTheDocument(),
-    );
-    expect(within(screen.getByLabelText('Type')).getByRole('option', { name: 'Complaint: Old type (inactive)' })).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Type'), 'qt1');
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Type'))).toContain('Query: Schedule Query'));
+    expect(optionLabels(screen.getByLabelText('Type'))).toContain('Complaint: Old type (inactive)');
+    chooseValue(screen.getByLabelText('Type'), 'qt1');
     expect(lastQuery()).toMatchObject({ typeId: 'qt1' });
     // Choosing the other request type drops a type that cannot match.
     await user.selectOptions(screen.getByLabelText('Request type'), 'COMPLAINT');
     expect(lastQuery()).toMatchObject({ requestType: 'COMPLAINT' });
     expect(lastQuery()).not.toHaveProperty('typeId');
-    expect(within(screen.getByLabelText('Type')).queryByRole('option', { name: /Schedule Query/ })).not.toBeInTheDocument();
+    expect(optionLabels(screen.getByLabelText('Type')).filter((l) => /Schedule Query/.test(l))).toEqual([]);
 
     await user.selectOptions(screen.getByLabelText('Route'), 'CROP_EXPERT');
     expect(lastQuery()).toMatchObject({ route: 'CROP_EXPERT' });
-    await user.selectOptions(screen.getByLabelText('Assignee'), 'me');
+    chooseValue(screen.getByLabelText('Assignee'), 'me');
     expect(lastQuery()).toMatchObject({ assigneeId: 'me' });
-    await waitFor(() =>
-      expect(within(screen.getByLabelText('Assignee')).getByRole('option', { name: 'Priya Support' })).toBeInTheDocument(),
-    );
-    await user.selectOptions(screen.getByLabelText('Assignee'), 'u2');
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Assignee'))).toContain('Priya Support'));
+    chooseValue(screen.getByLabelText('Assignee'), 'u2');
     expect(lastQuery()).toMatchObject({ assigneeId: 'u2' });
 
-    await user.selectOptions(await screen.findByLabelText('State'), 's1');
+    chooseValue(await screen.findByLabelText('State'), 's1');
     expect(lastQuery()).toMatchObject({ locationId: 's1' });
 
     const raised = screen.getByRole('group', { name: 'Raised' });
@@ -334,11 +331,7 @@ describe('<SupportTicketsPage>', () => {
     expect(assignees).not.toHaveBeenCalled();
     expect(screen.queryByRole('group', { name: 'Location' })).not.toBeInTheDocument();
     // The assignee filter still offers Unassigned and Me.
-    expect(
-      within(screen.getByLabelText('Assignee'))
-        .getAllByRole('option')
-        .map((o) => o.textContent),
-    ).toEqual(['Any assignee', 'Unassigned', 'Assigned to me']);
+    expect(optionLabels(screen.getByLabelText('Assignee'))).toEqual(['Any assignee', 'Unassigned', 'Assigned to me']);
   });
 
   it('?open=<ticketId> opens the ticket on load; closing removes the parameter', async () => {
@@ -486,18 +479,18 @@ describe('<TicketDetailModal> (through the tickets page)', () => {
     renderAt(<SupportTicketsPage />);
     const dialog = await openTicket(user);
     const select = await within(dialog).findByLabelText('Assigned to');
-    await waitFor(() => expect(within(select).getByRole('option', { name: 'Priya Support (3 open)' })).toBeInTheDocument());
-    await user.selectOptions(select, 'u2');
+    await waitFor(() => expect(optionLabels(select)).toContain('Priya Support (3 open)'));
+    chooseValue(select, 'u2');
     await waitFor(() => expect(assign).toHaveBeenCalledWith('t1', { assigneeId: 'u2', expectedUpdatedAt: detail.updatedAt }));
     expect(toastSuccess).toHaveBeenCalledWith('Ticket assigned');
-    expect(within(dialog).getByLabelText('Assigned to')).toHaveValue('u2');
+    expect(valueOf(within(dialog).getByLabelText('Assigned to'))).toBe('u2');
 
     // The Assign list is the people who can open this ticket; the page's filter list is everyone eligible.
     expect(assignees).toHaveBeenCalledWith('t1');
     expect(assignees.mock.calls[0]).toEqual([]);
 
     assign.mockRejectedValueOnce(new ApiError(409, 'CONFLICT', 'This ticket was changed by someone else. Reload it and try again.'));
-    await user.selectOptions(within(dialog).getByLabelText('Assigned to'), '');
+    chooseValue(within(dialog).getByLabelText('Assigned to'), '');
     expect(assign).toHaveBeenLastCalledWith('t1', { assigneeId: null, expectedUpdatedAt: '2026-12-10T06:00:00.000Z' });
     expect(await within(dialog).findByText('This ticket was changed by someone else. Reload it and try again.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Reload' }));
@@ -514,18 +507,18 @@ describe('<TicketDetailModal> (through the tickets page)', () => {
     renderAt(<SupportTicketsPage />);
     const dialog = await openTicket(user);
     const select = await within(dialog).findByLabelText('Assigned to');
-    await waitFor(() => expect(within(select).getByRole('option', { name: 'Priya Support (3 open)' })).toBeInTheDocument());
+    await waitFor(() => expect(optionLabels(select)).toContain('Priya Support (3 open)'));
     const before = assignees.mock.calls.filter((c) => c[0] === 't1').length;
     assignees.mockResolvedValue([assigneeRows[0]]);
-    await user.selectOptions(select, 'u2');
+    chooseValue(select, 'u2');
     expect(await within(dialog).findByText('This person cannot open this ticket')).toBeInTheDocument();
     expect(within(dialog).queryByText('Validation failed')).not.toBeInTheDocument();
     expect(within(dialog).getByLabelText('Assigned to')).toHaveAttribute('aria-invalid', 'true');
     await waitFor(() => expect(assignees.mock.calls.filter((c) => c[0] === 't1').length).toBe(before + 1));
     await waitFor(() =>
-      expect(within(within(dialog).getByLabelText('Assigned to')).queryByRole('option', { name: /Priya Support/ })).not.toBeInTheDocument(),
+      expect(optionLabels(within(dialog).getByLabelText('Assigned to')).filter((l) => /Priya Support/.test(l))).toEqual([]),
     );
-    expect(within(dialog).getByLabelText('Assigned to')).toHaveValue('');
+    expect(valueOf(within(dialog).getByLabelText('Assigned to'))).toBe('');
   });
 
   it('opening the same ticket again shows no earlier copy; a failed reload shows the error with Retry', async () => {
@@ -690,8 +683,8 @@ describe('<RepeatedComplaintsPage>', () => {
     expect(within(row).getByText('2')).toBeInTheDocument();
     expect(screen.queryByLabelText('Request type')).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Repeated complaints only' })).not.toBeInTheDocument();
-    await waitFor(() => expect(within(screen.getByLabelText('Type')).getByRole('option', { name: 'Product Quality' })).toBeInTheDocument());
-    expect(within(screen.getByLabelText('Type')).queryByRole('option', { name: /Schedule Query/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Type'))).toContain('Product Quality'));
+    expect(optionLabels(screen.getByLabelText('Type')).filter((l) => /Schedule Query/.test(l))).toEqual([]);
   });
 
   it('filters, opens a ticket from the keyboard and exports the repeated tickets', async () => {

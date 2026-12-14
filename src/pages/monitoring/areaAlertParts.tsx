@@ -212,6 +212,7 @@ export function AlertDistributorFilter({
   if (!enabled) return null;
   return (
     <Select
+      searchable
       className="w-52"
       aria-label={label}
       placeholder="All distributors"

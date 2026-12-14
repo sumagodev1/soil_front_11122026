@@ -7,6 +7,7 @@ import { ApiError } from '@/api/errors';
 import type { ActivityDetail, ScheduleActivityItem, ScheduleAlert, ScheduleAlertDetail } from '@/api/schedules.api';
 import type { Crop } from '@/api/crops.api';
 import type { DistributorOption, OfficerOption } from '@/api/profiles.api';
+import { chooseValue, optionLabels } from '@/test/select';
 
 const meta = { page: 1, limit: 20, total: 2, totalPages: 1 };
 const farmer = {
@@ -287,16 +288,18 @@ describe('<ScheduleMonitoringPage>', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Completed late' }));
     expect(lastMonitoringQuery()).toMatchObject({ completedLate: 'true' });
 
-    await waitFor(() => expect(within(screen.getByLabelText('Officer')).getByRole('option', { name: /Asha Kale/ })).toBeInTheDocument());
-    await user.selectOptions(screen.getByLabelText('Officer'), 'none');
+    await waitFor(() =>
+      expect(optionLabels(screen.getByLabelText('Officer'))).toEqual(expect.arrayContaining([expect.stringMatching(/Asha Kale/)])),
+    );
+    chooseValue(screen.getByLabelText('Officer'), 'none');
     expect(lastMonitoringQuery()).toMatchObject({ officerId: 'none' });
-    await user.selectOptions(screen.getByLabelText('Distributor'), 'none');
+    chooseValue(screen.getByLabelText('Distributor'), 'none');
     expect(lastMonitoringQuery()).toMatchObject({ distributorId: 'none', officerId: 'none' });
-    await waitFor(() => expect(within(screen.getByLabelText('Crop')).getByRole('option', { name: 'Sugarcane' })).toBeInTheDocument());
-    await user.selectOptions(screen.getByLabelText('Crop'), 'c1');
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Crop'))).toContain('Sugarcane'));
+    chooseValue(screen.getByLabelText('Crop'), 'c1');
     expect(lastMonitoringQuery()).toMatchObject({ cropId: 'c1' });
 
-    await user.selectOptions(await screen.findByLabelText('State'), 's1');
+    chooseValue(await screen.findByLabelText('State'), 's1');
     expect(lastMonitoringQuery()).toMatchObject({ locationId: 's1' });
 
     const due = screen.getByRole('group', { name: 'Due' });
@@ -481,13 +484,15 @@ describe('<ScheduleAlertsPage>', () => {
 
     await user.selectOptions(screen.getByLabelText('Type'), 'LATE_REGISTRATION');
     expect(lastAlertsQuery()).toMatchObject({ type: 'LATE_REGISTRATION' });
-    await waitFor(() => expect(within(screen.getByLabelText('Officer')).getByRole('option', { name: /Asha Kale/ })).toBeInTheDocument());
-    await user.selectOptions(screen.getByLabelText('Officer'), 'none');
+    await waitFor(() =>
+      expect(optionLabels(screen.getByLabelText('Officer'))).toEqual(expect.arrayContaining([expect.stringMatching(/Asha Kale/)])),
+    );
+    chooseValue(screen.getByLabelText('Officer'), 'none');
     expect(lastAlertsQuery()).toMatchObject({ officerId: 'none' });
-    await waitFor(() => expect(within(screen.getByLabelText('Crop')).getByRole('option', { name: 'Sugarcane' })).toBeInTheDocument());
-    await user.selectOptions(screen.getByLabelText('Crop'), 'c1');
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Crop'))).toContain('Sugarcane'));
+    chooseValue(screen.getByLabelText('Crop'), 'c1');
     expect(lastAlertsQuery()).toMatchObject({ cropId: 'c1' });
-    await user.selectOptions(await screen.findByLabelText('State'), 's1');
+    chooseValue(await screen.findByLabelText('State'), 's1');
     expect(lastAlertsQuery()).toMatchObject({ locationId: 's1' });
     await user.type(screen.getByLabelText('Raised from'), '2026-12-01');
     await user.type(screen.getByLabelText('Raised to'), '2026-12-09');

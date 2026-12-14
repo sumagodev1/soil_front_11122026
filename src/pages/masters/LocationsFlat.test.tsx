@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { Location, LocationLevel, LocationOption } from '@/api/locations.api';
+import { chooseLabel, optionLabels, valueOf } from '@/test/select';
 
 type PathItem = { id: string; name: string; level: LocationLevel };
 const loc = (id: string, name: string, level: LocationLevel, path: PathItem[], extra: Partial<Location> = {}): Location => ({
@@ -42,6 +43,8 @@ const OPTIONS: Record<string, LocationOption[]> = {
   's2:DISTRICT': [opt('d2', 'North Goa', 'DISTRICT')],
   'd1:TALUKA': [opt('t1', 'Haveli', 'TALUKA')],
   'd9:TALUKA': [opt('t9', 'Andheri', 'TALUKA')],
+  't1:VILLAGE': [opt('v1', 'Wagholi', 'VILLAGE')],
+  't9:VILLAGE': [opt('v2', 'Versova', 'VILLAGE')],
 };
 
 const WAGHOLI = loc('v1', 'Wagholi', 'VILLAGE', [MH, PUNE_DIV, PUNE, HAVELI], { code: '556677', latitude: 18.58, longitude: 73.98 });
@@ -70,6 +73,7 @@ vi.mock('@/components/feedback/toast', () => ({ toast: { success: vi.fn(), error
 
 const { LocationsPage } = await import('./LocationsPage');
 const { toast } = await import('@/components/feedback/toast');
+const { locationsApi } = await import('@/api/locations.api');
 
 function renderPage(url = '/masters/locations') {
   const router = createMemoryRouter([{ path: '/masters/locations', element: <LocationsPage /> }], { initialEntries: [url] });
@@ -78,9 +82,9 @@ function renderPage(url = '/masters/locations') {
 const lastQuery = () => list.mock.lastCall?.[0] as Record<string, unknown>;
 type User = ReturnType<typeof userEvent.setup>;
 /** Waits until a select lists the given option (options load asynchronously). */
-const choose = async (user: User, select: HTMLElement, label: string) => {
-  await within(select).findByRole('option', { name: label });
-  await user.selectOptions(select, label);
+const choose = async (select: HTMLElement, label: string) => {
+  await waitFor(() => expect(optionLabels(select)).toContain(label));
+  chooseLabel(select, label);
 };
 const openAdd = async (user: User) => {
   await user.click(await screen.findByRole('button', { name: /Add location/ }));
@@ -104,7 +108,8 @@ describe('<LocationsPage> — All locations (flat view)', () => {
     const row = (await screen.findByText('Wagholi')).closest('tr')!;
     expect(screen.getByRole('tab', { name: 'All locations' })).toHaveAttribute('aria-selected', 'true');
     const headers = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim());
-    expect(headers.slice(0, 8)).toEqual([
+    expect(headers.slice(0, 9)).toEqual([
+      'Sr. No.',
       'State',
       'Division',
       'District',
@@ -115,9 +120,12 @@ describe('<LocationsPage> — All locations (flat view)', () => {
       'Longitude',
     ]);
     expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Action' })).toBeInTheDocument();
     for (const text of ['Maharashtra', 'Pune Division', 'Pune', 'Haveli', '556677', '18.58', '73.98', 'Active']) {
       expect(within(row).getByText(text)).toBeInTheDocument();
     }
+    expect(within(row).getAllByRole('cell')[0]).toHaveTextContent('1');
+    expect(within(screen.getByText('Versova').closest('tr')!).getAllByRole('cell')[0]).toHaveTextContent('2');
     // A village with no Division shows — in that column (and for its empty LGD code / coordinates).
     const versova = screen.getByText('Versova').closest('tr')!;
     expect(within(versova).getAllByText('—')).toHaveLength(4);
@@ -127,7 +135,6 @@ describe('<LocationsPage> — All locations (flat view)', () => {
   });
 
   it('cascading filters send the deepest choice as ancestorId and reset the lower selects', async () => {
-    const user = userEvent.setup();
     renderPage();
     await screen.findByText('Wagholi');
     const state = screen.getByRole('combobox', { name: 'Filter by State' });
@@ -136,29 +143,30 @@ describe('<LocationsPage> — All locations (flat view)', () => {
     expect(district).toBeDisabled();
     expect(taluka).toBeDisabled();
 
-    await choose(user, state, 'Maharashtra');
+    await choose(state, 'Maharashtra');
     await waitFor(() => expect(lastQuery()).toMatchObject({ level: 'VILLAGE', ancestorId: 's1' }));
-    await choose(user, district, 'Pune');
+    await choose(district, 'Pune');
     await waitFor(() => expect(lastQuery()).toMatchObject({ ancestorId: 'd1' }));
-    await choose(user, taluka, 'Haveli');
+    await choose(taluka, 'Haveli');
     await waitFor(() => expect(lastQuery()).toMatchObject({ ancestorId: 't1' }));
 
-    await choose(user, state, 'Goa');
+    await choose(state, 'Goa');
     await waitFor(() => expect(lastQuery()).toMatchObject({ ancestorId: 's2' }));
-    expect(district).toHaveValue('');
-    expect(taluka).toHaveValue('');
-    expect(screen.getByRole('combobox', { name: 'Filter by Division' })).toHaveValue('');
+    expect(valueOf(district)).toBe('');
+    expect(valueOf(taluka)).toBe('');
+    expect(valueOf(screen.getByRole('combobox', { name: 'Filter by Division' }))).toBe('');
   });
 
   it('adds a village under existing parents, posting their names', async () => {
     const user = userEvent.setup();
     renderPage();
     const dialog = await openAdd(user);
-    await choose(user, within(dialog).getByLabelText('State'), 'Maharashtra');
-    await choose(user, within(dialog).getByLabelText('Division (optional)'), 'Pune Division');
-    await choose(user, within(dialog).getByLabelText('District'), 'Pune');
-    await choose(user, within(dialog).getByLabelText('Taluka'), 'Haveli');
-    await user.type(within(dialog).getByLabelText('Village'), 'Lonikand');
+    await choose(within(dialog).getByLabelText('State'), 'Maharashtra');
+    await choose(within(dialog).getByLabelText('Division (optional)'), 'Pune Division');
+    await choose(within(dialog).getByLabelText('District'), 'Pune');
+    await choose(within(dialog).getByLabelText('Taluka'), 'Haveli');
+    await choose(within(dialog).getByLabelText('Village'), '+ Add new Village…');
+    await user.type(within(dialog).getByLabelText('New Village name'), 'Lonikand');
     await user.type(within(dialog).getByLabelText('Village LGD Code (optional)'), '556678');
     await user.type(within(dialog).getByLabelText('Latitude (optional)'), '18.6');
     await user.type(within(dialog).getByLabelText('Longitude (optional)'), '74.01');
@@ -181,10 +189,11 @@ describe('<LocationsPage> — All locations (flat view)', () => {
     const user = userEvent.setup();
     renderPage();
     const dialog = await openAdd(user);
-    await choose(user, within(dialog).getByLabelText('State'), 'Maharashtra');
-    await choose(user, within(dialog).getByLabelText('District'), 'Mumbai');
-    await choose(user, within(dialog).getByLabelText('Taluka'), 'Andheri');
-    await user.type(within(dialog).getByLabelText('Village'), 'Juhu');
+    await choose(within(dialog).getByLabelText('State'), 'Maharashtra');
+    await choose(within(dialog).getByLabelText('District'), 'Mumbai');
+    await choose(within(dialog).getByLabelText('Taluka'), 'Andheri');
+    await choose(within(dialog).getByLabelText('Village'), '+ Add new Village…');
+    await user.type(within(dialog).getByLabelText('New Village name'), 'Juhu');
     await user.click(within(dialog).getByRole('button', { name: 'Add' }));
     expect(createPath).toHaveBeenCalledWith({
       state: 'Maharashtra',
@@ -202,10 +211,10 @@ describe('<LocationsPage> — All locations (flat view)', () => {
     const user = userEvent.setup();
     renderPage();
     const dialog = await openAdd(user);
-    await choose(user, within(dialog).getByLabelText('State'), 'Maharashtra');
-    await choose(user, within(dialog).getByLabelText('District'), 'Mumbai');
+    await choose(within(dialog).getByLabelText('State'), 'Maharashtra');
+    await choose(within(dialog).getByLabelText('District'), 'Mumbai');
     expect(within(dialog).queryByLabelText('New Taluka name')).not.toBeInTheDocument();
-    await choose(user, within(dialog).getByLabelText('Taluka'), '+ Add new Taluka…');
+    await choose(within(dialog).getByLabelText('Taluka'), '+ Add new Taluka…');
     await user.type(within(dialog).getByLabelText('New Taluka name'), 'Borivali');
     await user.type(within(dialog).getByLabelText('Village'), 'Gorai');
     await user.click(within(dialog).getByRole('button', { name: 'Add' }));
@@ -218,7 +227,7 @@ describe('<LocationsPage> — All locations (flat view)', () => {
     const user = userEvent.setup();
     renderPage();
     const dialog = await openAdd(user);
-    await choose(user, within(dialog).getByLabelText('State'), '+ Add new State…');
+    await choose(within(dialog).getByLabelText('State'), '+ Add new State…');
     expect(within(dialog).queryByLabelText('District')).not.toBeInTheDocument();
     await user.type(within(dialog).getByLabelText('New State name'), 'Karnataka');
     await user.type(within(dialog).getByLabelText('New District name'), 'Belagavi');
@@ -254,14 +263,58 @@ describe('<LocationsPage> — All locations (flat view)', () => {
     const user = userEvent.setup();
     renderPage();
     const dialog = await openAdd(user);
-    await choose(user, within(dialog).getByLabelText('State'), 'Maharashtra');
-    await choose(user, within(dialog).getByLabelText('District'), 'Mumbai');
-    await choose(user, within(dialog).getByLabelText('Taluka'), 'Andheri');
-    await user.type(within(dialog).getByLabelText('Village'), 'Versova');
+    await choose(within(dialog).getByLabelText('State'), 'Maharashtra');
+    await choose(within(dialog).getByLabelText('District'), 'Mumbai');
+    await choose(within(dialog).getByLabelText('Taluka'), 'Andheri');
+    await choose(within(dialog).getByLabelText('Village'), '+ Add new Village…');
+    await user.type(within(dialog).getByLabelText('New Village name'), 'Versova');
     await user.click(within(dialog).getByRole('button', { name: 'Add' }));
     expect(await within(dialog).findByText('This village already exists in Andheri.')).toBeInTheDocument();
-    expect(within(dialog).getByLabelText('Village')).toHaveAttribute('aria-invalid', 'true');
+    expect(within(dialog).getByLabelText('New Village name')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it("the Village dropdown lists the Taluka's villages; picking one fills it in and saves it", async () => {
+    get.mockImplementation(async (id: string) => (id === 'v1' ? WAGHOLI : undefined));
+    const user = userEvent.setup();
+    renderPage();
+    const dialog = await openAdd(user);
+    expect(within(dialog).getByLabelText('Village')).toBeDisabled();
+    await choose(within(dialog).getByLabelText('State'), 'Maharashtra');
+    await choose(within(dialog).getByLabelText('Division (optional)'), 'Pune Division');
+    await choose(within(dialog).getByLabelText('District'), 'Pune');
+    await choose(within(dialog).getByLabelText('Taluka'), 'Haveli');
+    const village = within(dialog).getByLabelText('Village');
+    await waitFor(() => expect(optionLabels(village)).toEqual(['Select Village', 'Wagholi', '+ Add new Village…']));
+    expect(within(dialog).queryByLabelText('New Village name')).not.toBeInTheDocument();
+    await choose(village, 'Wagholi');
+    expect(get).toHaveBeenCalledWith('v1');
+    await waitFor(() => expect(within(dialog).getByLabelText('Village LGD Code (optional)')).toHaveValue('556677'));
+    expect(within(dialog).getByLabelText('Latitude (optional)')).toHaveValue('18.58');
+    expect(within(dialog).getByText('Already exists: saving updates its LGD code and coordinates.')).toBeInTheDocument();
+    await user.clear(within(dialog).getByLabelText('Longitude (optional)'));
+    await user.type(within(dialog).getByLabelText('Longitude (optional)'), '73.99');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith('v1', { name: 'Wagholi', code: '556677', latitude: 18.58, longitude: 73.99 }));
+    expect(createPath).not.toHaveBeenCalled();
+  });
+
+  it('asks to choose a Village, and changing the Taluka clears the choice', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const dialog = await openAdd(user);
+    await choose(within(dialog).getByLabelText('State'), 'Maharashtra');
+    await choose(within(dialog).getByLabelText('District'), 'Mumbai');
+    await choose(within(dialog).getByLabelText('Taluka'), 'Andheri');
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    expect(within(dialog).getByText('Choose a Village, or "+ Add new Village…"')).toBeInTheDocument();
+    await choose(within(dialog).getByLabelText('Village'), '+ Add new Village…');
+    expect(within(dialog).getByLabelText('New Village name')).toBeInTheDocument();
+    await choose(within(dialog).getByLabelText('Taluka'), '+ Add new Taluka…');
+    // A new Taluka has no villages yet: the name is typed straight away.
+    expect(within(dialog).queryByRole('combobox', { name: 'Village' })).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Village')).toHaveValue('');
+    expect(createPath).not.toHaveBeenCalled();
   });
 
   it('pre-fills the parent selects from the filters', async () => {
@@ -270,16 +323,15 @@ describe('<LocationsPage> — All locations (flat view)', () => {
     renderPage('/masters/locations?stateId=s1&districtId=d1');
     const dialog = await openAdd(user);
     expect(get).toHaveBeenCalledWith('d1');
-    await waitFor(() => expect(within(dialog).getByLabelText('District')).toHaveValue('d1'));
-    expect(within(dialog).getByLabelText('State')).toHaveValue('s1');
-    expect(within(dialog).getByLabelText('Division (optional)')).toHaveValue('dv1');
+    await waitFor(() => expect(valueOf(within(dialog).getByLabelText('District'))).toBe('d1'));
+    expect(valueOf(within(dialog).getByLabelText('State'))).toBe('s1');
+    expect(valueOf(within(dialog).getByLabelText('Division (optional)'))).toBe('dv1');
   });
 
   it('edits a village with its parents read-only', async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByRole('button', { name: 'Actions for Wagholi' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    await user.click(within(await screen.findByRole('group', { name: 'Actions for Wagholi' })).getByRole('button', { name: 'Edit' }));
     const dialog = await screen.findByRole('dialog');
     for (const [label, value] of [
       ['State', 'Maharashtra'],
@@ -299,6 +351,30 @@ describe('<LocationsPage> — All locations (flat view)', () => {
     expect(createPath).not.toHaveBeenCalled();
   });
 
+  it('switches a village off after confirming and back on directly; no Activate/Deactivate row action', async () => {
+    const setStatus = vi.mocked(locationsApi.setStatus);
+    setStatus.mockReset().mockImplementation(async (id: string, isActive: boolean) => ({ ...WAGHOLI, id, isActive, alsoDeactivated: 0 }));
+    const user = userEvent.setup();
+    renderPage();
+    const actions = await screen.findByRole('group', { name: 'Actions for Wagholi' });
+    expect(within(actions).queryByRole('button', { name: 'Deactivate' })).not.toBeInTheDocument();
+    expect(within(actions).queryByRole('button', { name: 'Activate' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('switch', { name: 'Deactivate Village Wagholi' }));
+    expect(setStatus).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
+    await waitFor(() => expect(setStatus).toHaveBeenCalledWith('v1', false));
+    expect(toast.success).toHaveBeenCalledWith('Wagholi deactivated');
+
+    const on = await screen.findByRole('switch', { name: 'Activate Village Wagholi' });
+    expect(on).toHaveAttribute('aria-checked', 'false');
+    await user.click(on);
+    await waitFor(() => expect(setStatus).toHaveBeenCalledWith('v1', true));
+    expect(await screen.findByRole('switch', { name: 'Deactivate Village Wagholi' })).toHaveAttribute('aria-checked', 'true');
+    expect(toast.success).toHaveBeenCalledTimes(2);
+  });
+
   it('switches to the tree with ?view=tree', async () => {
     const user = userEvent.setup();
     list.mockImplementation(async (q: { parentId?: string }) =>
@@ -311,5 +387,17 @@ describe('<LocationsPage> — All locations (flat view)', () => {
     expect(screen.getByRole('navigation', { name: 'Location path' })).toBeInTheDocument();
     expect(lastQuery()).toMatchObject({ parentId: 'root' });
     expect(lastQuery()).not.toHaveProperty('level');
+  });
+
+  it('has no Deleted switch or Restore action, and ?show=deleted still shows the live villages', async () => {
+    renderPage('/masters/locations?show=deleted');
+    const actions = await screen.findByRole('group', { name: 'Actions for Wagholi' });
+    expect(within(actions).queryByRole('button', { name: 'Restore' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Deleted/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: 'Live or deleted' })).not.toBeInTheDocument();
+    expect(lastQuery()).not.toHaveProperty('deleted');
+    expect(lastQuery()).not.toHaveProperty('show');
+    expect(lastQuery()).toMatchObject({ level: 'VILLAGE' });
+    expect(screen.getByRole('switch', { name: 'Deactivate Village Wagholi' })).toHaveAttribute('aria-checked', 'true');
   });
 });

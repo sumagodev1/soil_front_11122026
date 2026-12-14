@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ImagePlus, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import type { Lang3 } from '@/api/content.api';
 import { toApiError } from '@/api/errors';
 import type { LocationLevel } from '@/api/locations.api';
@@ -7,6 +7,7 @@ import { filesApi, uploadFile, type Audience } from '@/api/notifications.api';
 import { distributorsApi, type AreaRef } from '@/api/profiles.api';
 import { tiersApi } from '@/api/tiers.api';
 import { Checkbox } from '@/components/common/Checkbox';
+import { FileDropzone } from '@/components/common/FileDropzone';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Select } from '@/components/common/Select';
 import { Switch } from '@/components/common/Switch';
@@ -15,6 +16,7 @@ import { TextField } from '@/components/common/TextField';
 import { useAsync } from '@/hooks/useAsync';
 import { cn } from '@/lib/cn';
 import { REQUIRED_MARK } from '@/lib/requiredMark';
+import { useFileUrl } from '@/pages/profiles/BusinessProfileParts';
 import { AreaListPicker } from '@/pages/profiles/ProfileParts';
 
 export const LANGS = [
@@ -80,7 +82,9 @@ export function LangFields({
   // The text as of the latest render: an upload finishing later must not drop what was typed meanwhile.
   const latest = useRef(value);
   latest.current = value;
+  const [busyCode, setBusyCode] = useState<string | null>(null);
   async function insertImage(code: keyof Lang3, file: File) {
+    setBusyCode(code);
     onUploading?.(true);
     setError(null);
     try {
@@ -93,6 +97,7 @@ export function LangFields({
     } catch (err) {
       setError(err instanceof Error && !('isAxiosError' in err) ? err.message : toApiError(err).message);
     } finally {
+      setBusyCode(null);
       onUploading?.(false);
     }
   }
@@ -117,19 +122,17 @@ export function LangFields({
               hint={`${v.length.toLocaleString('en-IN')} / ${max.toLocaleString('en-IN')}`}
             />
             {images && (
-              <label className="mt-1 inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-brand-700 hover:underline">
-                <ImagePlus className="size-3.5" aria-hidden /> Insert image ({l.label})
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png"
-                  className="sr-only"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = '';
-                    if (f) void insertImage(l.code, f);
-                  }}
-                />
-              </label>
+              <FileDropzone
+                className="mt-2"
+                label={`Insert image (${l.label})`}
+                variant="image"
+                accept="image/jpeg,image/png"
+                busy={busyCode === l.code}
+                disabled={!!busyCode && busyCode !== l.code}
+                prompt="Drag & drop an image to insert it"
+                hint="JPG or PNG; placed at the cursor."
+                onFiles={([f]) => f && insertImage(l.code, f)}
+              />
             )}
           </div>
         ) : (
@@ -158,6 +161,8 @@ export function FileField({
   required,
   onUploading,
   onPicked,
+  round,
+  className,
 }: {
   label: string;
   purpose: string;
@@ -168,58 +173,63 @@ export function FileField({
   onUploading?: (busy: boolean) => void;
   /** The chosen file, before upload (e.g. to read a video's duration). */
   onPicked?: (file: File) => void;
+  /** Round image preview (profile photos). */
+  round?: boolean;
+  className?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The file chosen in this session: its name, and a local preview for images (a saved key has no preview).
+  const [picked, setPicked] = useState<{ key: string; name: string; url: string | null } | null>(null);
+  useEffect(() => () => void (picked?.url && URL.revokeObjectURL(picked.url)), [picked]);
   const id = `file-${purpose}-${label.replace(/\W+/g, '-')}`;
+  const isImage = accept.split(',').every((a) => a.trim().startsWith('image/'));
+  const mine = picked && picked.key === value ? picked : null;
+  // A saved image (opened for editing) is previewed from its stored URL; a file chosen now, from the local copy.
+  const saved = useFileUrl(isImage && value && !mine ? value : null);
+  const previewUrl = isImage && value ? (mine?.url ?? saved.url) : null;
   return (
-    <div>
-      <label htmlFor={id} className={cn('text-sm font-medium text-slate-700', required && REQUIRED_MARK)}>
-        {label}
-        {!required && <span className="font-normal text-slate-500"> (optional)</span>}
-      </label>
-      <input
-        id={id}
-        type="file"
-        accept={accept}
-        className="mt-1 block w-full text-sm"
-        onChange={async (e) => {
-          const f = e.target.files?.[0];
-          if (!f) return;
-          onPicked?.(f);
-          setBusy(true);
-          onUploading?.(true);
-          setError(null);
-          try {
-            onChange(await uploadFile(purpose, f));
-          } catch (err) {
-            setError(err instanceof Error && !('isAxiosError' in err) ? err.message : toApiError(err).message);
-          } finally {
-            setBusy(false);
-            onUploading?.(false);
-          }
-        }}
-      />
-      <p className="mt-1 text-xs text-slate-500">
-        {busy ? 'Uploading…' : value ? 'Attached. ' : required ? 'Required' : 'None'}
-        {value && !busy && (
+    <FileDropzone
+      id={id}
+      label={required ? label : `${label} (optional)`}
+      required={required}
+      accept={accept}
+      variant={isImage && (previewUrl || !value) ? 'image' : 'file'}
+      previewUrl={previewUrl}
+      round={round}
+      className={className}
+      fileName={value ? (mine?.name ?? (isImage ? 'Image attached' : 'File attached')) : null}
+      busy={busy}
+      error={error ?? undefined}
+      onRemove={required ? undefined : () => onChange(null)}
+      hint={
+        value && !busy ? (
           <>
+            Attached.{' '}
             <button type="button" className="underline" onClick={() => filesApi.open(value)}>
               Open
             </button>
-            {!required && (
-              <>
-                {' · '}
-                <button type="button" className="underline" onClick={() => onChange(null)}>
-                  Remove
-                </button>
-              </>
-            )}
           </>
-        )}
-      </p>
-      {error && <p className="text-xs text-red-600">{error}</p>}
-    </div>
+        ) : undefined
+      }
+      onFiles={async ([f]) => {
+        if (!f) return;
+        onPicked?.(f);
+        setBusy(true);
+        onUploading?.(true);
+        setError(null);
+        try {
+          const key = await uploadFile(purpose, f);
+          setPicked({ key, name: f.name, url: isImage && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(f) : null });
+          onChange(key);
+        } catch (err) {
+          setError(err instanceof Error && !('isAxiosError' in err) ? err.message : toApiError(err).message);
+        } finally {
+          setBusy(false);
+          onUploading?.(false);
+        }
+      }}
+    />
   );
 }
 

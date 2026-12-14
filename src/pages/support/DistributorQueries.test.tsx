@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ApiError } from '@/api/errors';
+import { chooseValue, optionLabels } from '@/test/select';
 import type { DistributorQuery, DistributorQueryDetail } from '@/api/support.api';
 import type { MasterValue } from '@/api/masters.api';
 import type { Distributor } from '@/api/profiles.api';
@@ -204,11 +205,9 @@ describe('<DistributorQueriesPage>', () => {
     await user.click(within(screen.getByRole('group', { name: 'Query counts' })).getByRole('button', { name: /Replied/ }));
     expect(lastQuery()).toMatchObject({ status: 'REPLIED' });
 
-    await waitFor(() =>
-      expect(within(screen.getByLabelText('Category')).getByRole('option', { name: 'Old category (inactive)' })).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Category'))).toContain('Old category (inactive)'));
     expect(masterList).toHaveBeenCalledWith('distributor_query_category');
-    await user.selectOptions(screen.getByLabelText('Category'), 'cat1');
+    chooseValue(screen.getByLabelText('Category'), 'cat1');
     expect(lastQuery()).toMatchObject({ categoryId: 'cat1' });
     await user.click(screen.getByRole('combobox', { name: 'Distributor' }));
     await user.click(await screen.findByRole('option', { name: /Wagholi Krushi/ }));
@@ -294,7 +293,7 @@ describe('<DistributorQueriesPage>', () => {
   });
 
   it('Reply checks 10–1000 characters and the attachment, uploads it, sends and reloads', async () => {
-    // Lets a file outside the input's accept list through, to show the dialog's own check.
+    // Lets a file outside the input's accept list through, as a drag & drop would: the drop box refuses it.
     const user = userEvent.setup({ applyAccept: false });
     renderAt();
     await user.click(await screen.findByText('Stock not delivered'));
@@ -310,9 +309,11 @@ describe('<DistributorQueriesPage>', () => {
     const input = within(dialog).getByLabelText('Attachment (JPG, PNG or PDF, optional)');
     // A file of another type is refused before any upload; the size is left to the server's setting.
     await user.upload(input, new File(['x'], 'notes.txt', { type: 'text/plain' }));
-    expect(within(dialog).getByText('Attachment: JPG, PNG or PDF only')).toBeInTheDocument();
+    expect(within(dialog).getByText('Only JPG, PNG, PDF files can be uploaded here.')).toBeInTheDocument();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(uploadFile).not.toHaveBeenCalled();
     await user.upload(input, pdf());
+    expect(within(dialog).queryByText(/can be uploaded here/)).not.toBeInTheDocument();
     expect(within(dialog).queryByText(/Attachment: /)).not.toBeInTheDocument();
     expect(within(dialog).getByText('reply.pdf')).toBeInTheDocument();
 
@@ -348,7 +349,7 @@ describe('<DistributorQueriesPage>', () => {
     expect(within(dialog).queryByText(/Attachment: /)).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Send reply' }));
     const msg = await within(dialog).findByText('Query attachment: the file must be 2 MB or smaller');
-    expect(msg).toHaveAttribute('id', 'query-reply-attachment-error');
+    expect(msg).toHaveAttribute('role', 'alert');
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(reply).not.toHaveBeenCalled();
     expect(within(dialog).getByRole('button', { name: 'Send reply' })).toBeEnabled();

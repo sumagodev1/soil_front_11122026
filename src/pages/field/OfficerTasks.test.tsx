@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ApiError } from '@/api/errors';
 import type { AdminOfficerTask, AdminOfficerTaskDetail, OfficerCandidate, OfficerTaskOptions } from '@/api/tasks.api';
 import { isoToLocalInput } from './taskParts';
+import { chooseValue, optionLabels } from '@/test/select';
 
 const meta = { page: 1, limit: 20, total: 2, totalPages: 1 };
 const officerRef = {
@@ -261,10 +262,12 @@ describe('<OfficerTasksPage>', () => {
     await user.selectOptions(screen.getByLabelText('Source'), 'OFFICER_CREATED');
     await waitFor(() => expect(within(screen.getByLabelText('Priority')).getByRole('option', { name: 'High' })).toBeInTheDocument());
     await user.selectOptions(screen.getByLabelText('Priority'), 'p1');
-    await user.selectOptions(screen.getByLabelText('Category'), 'c2');
-    await user.selectOptions(screen.getByLabelText('Position'), 'des1');
-    await waitFor(() => expect(within(screen.getByLabelText('Officer')).getByRole('option', { name: /Vikas Shinde/ })).toBeInTheDocument());
-    await user.selectOptions(screen.getByLabelText('Officer'), 'of2');
+    chooseValue(screen.getByLabelText('Category'), 'c2');
+    chooseValue(screen.getByLabelText('Position'), 'des1');
+    await waitFor(() =>
+      expect(optionLabels(screen.getByLabelText('Officer'))).toEqual(expect.arrayContaining([expect.stringMatching(/Vikas Shinde/)])),
+    );
+    chooseValue(screen.getByLabelText('Officer'), 'of2');
     await user.selectOptions(screen.getByLabelText('Late'), 'true');
     expect(lastQuery()).toMatchObject({
       source: 'OFFICER_CREATED',
@@ -489,12 +492,13 @@ describe('<OfficerTaskFormModal> (create)', () => {
     fireEvent.change(within(form).getByLabelText('End date and time'), { target: { value: end } });
     await waitFor(() => expect(within(within(form).getByLabelText('Priority')).getByRole('option', { name: 'High' })).toBeInTheDocument());
     await user.selectOptions(within(form).getByLabelText('Priority'), 'p1');
-    await user.selectOptions(within(form).getByLabelText('Category'), 'c1');
+    chooseValue(within(form).getByLabelText('Category'), 'c1');
 
-    // Attachments: type and count checked before upload.
+    // Attachments: type (by the drop box) and count checked before upload.
     const input = within(form).getByLabelText('Attachment files') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File(['x'], 'virus.exe')] } });
-    expect(await within(form).findByText('Only PDF, JPG, PNG, Word or Excel files are allowed.')).toBeInTheDocument();
+    expect(await within(form).findByText('Only PDF, JPG, PNG, DOC, DOCX, XLS, XLSX files can be uploaded here.')).toBeInTheDocument();
+    expect(uploadFile).not.toHaveBeenCalled();
     fireEvent.change(input, { target: { files: [new File(['x'], 'plan.pdf', { type: 'application/pdf' })] } });
     expect(await within(form).findByText('plan.pdf')).toBeInTheDocument();
     expect(uploadFile).toHaveBeenCalledWith('TASK_ATTACHMENT', expect.any(File));
@@ -546,7 +550,7 @@ describe('<OfficerTaskFormModal> (create)', () => {
     fireEvent.change(within(form).getByLabelText('End date and time'), { target: { value: inHours(26) } });
     await waitFor(() => expect(within(within(form).getByLabelText('Priority')).getByRole('option', { name: 'High' })).toBeInTheDocument());
     await user.selectOptions(within(form).getByLabelText('Priority'), 'p1');
-    await user.selectOptions(within(form).getByLabelText('Category'), 'c1');
+    chooseValue(within(form).getByLabelText('Category'), 'c1');
     await waitFor(() => expect(within(form).getByRole('checkbox', { name: /Asha Patil/ })).toBeInTheDocument());
     await user.click(within(form).getByRole('checkbox', { name: /Asha Patil/ }));
     await user.click(within(form).getByRole('button', { name: 'Create task' }));

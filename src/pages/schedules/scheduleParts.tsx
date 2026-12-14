@@ -183,6 +183,7 @@ export function OfficerFilter({ value, onChange, enabled }: { value: string; onC
   if (!enabled) return null;
   return (
     <Select
+      searchable
       className="w-44"
       aria-label="Officer"
       placeholder="All officers"
@@ -204,6 +205,7 @@ export function DistributorFilter({ value, onChange, enabled }: { value: string;
   if (!enabled) return null;
   return (
     <Select
+      searchable
       className="w-48"
       aria-label="Distributor"
       placeholder="All distributors"
@@ -224,6 +226,7 @@ export function CropFilter({ value, onChange, enabled }: { value: string; onChan
   if (!enabled) return null;
   return (
     <Select
+      searchable
       className="w-40"
       aria-label="Crop"
       placeholder="All crops"

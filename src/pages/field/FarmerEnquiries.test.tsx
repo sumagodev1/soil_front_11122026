@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ApiError } from '@/api/errors';
 import type { AssignedVisit, FarmerEnquiry, FarmerEnquiryDetail, OfficerVisit } from '@/api/visits.api';
+import { chooseValue, optionLabels } from '@/test/select';
 
 const meta = { page: 1, limit: 20, total: 2, totalPages: 1 };
 const officerRef = { id: 'of1', code: 'OFF-000001', name: 'Asha Patil', designation: null, status: 'ACTIVE' as const };
@@ -206,19 +207,20 @@ describe('<FarmerEnquiriesPage>', () => {
   });
 
   it('officer, district → taluka and date filters go to the server; changing the district clears the taluka', async () => {
-    const user = userEvent.setup();
     const router = renderAt();
     await screen.findByText('Sunil More');
-    await waitFor(() => expect(within(screen.getByLabelText('Officer')).getByRole('option', { name: /Asha Patil/ })).toBeInTheDocument());
-    await user.selectOptions(screen.getByLabelText('Officer'), 'of1');
-    await waitFor(() => expect(within(screen.getByLabelText('District')).getByRole('option', { name: 'Pune' })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(optionLabels(screen.getByLabelText('Officer'))).toEqual(expect.arrayContaining([expect.stringMatching(/Asha Patil/)])),
+    );
+    chooseValue(screen.getByLabelText('Officer'), 'of1');
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('District'))).toContain('Pune'));
     expect(screen.queryByLabelText('Taluka')).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('District'), 'd1');
+    chooseValue(screen.getByLabelText('District'), 'd1');
     await waitFor(() => expect(locationOptions).toHaveBeenCalledWith('d1', 'TALUKA'));
-    await waitFor(() => expect(within(screen.getByLabelText('Taluka')).getByRole('option', { name: 'Haveli' })).toBeInTheDocument());
-    await user.selectOptions(screen.getByLabelText('Taluka'), 't1');
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Taluka'))).toContain('Haveli'));
+    chooseValue(screen.getByLabelText('Taluka'), 't1');
     expect(lastQuery()).toMatchObject({ officerId: 'of1', districtId: 'd1', talukaId: 't1' });
-    await user.selectOptions(screen.getByLabelText('District'), '');
+    chooseValue(screen.getByLabelText('District'), '');
     expect(lastQuery()).not.toHaveProperty('talukaId');
     expect(router.state.location.search).toContain('officerId=of1');
 

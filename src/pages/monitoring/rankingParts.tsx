@@ -62,6 +62,7 @@ export function RankingOfficerFilter({ value, onChange, enabled }: { value: stri
   if (!enabled) return null;
   return (
     <Select
+      searchable
       className="w-48"
       aria-label="Officer"
       placeholder="All officers"

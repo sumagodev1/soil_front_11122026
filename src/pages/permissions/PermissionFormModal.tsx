@@ -111,7 +111,9 @@ export function PermissionFormModal({ open, onClose, permission, modules, action
         {!editing && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Select
+              searchable
               label="Module"
+              required
               placeholder="Choose…"
               options={treeOptions(modules, (m) => m.name)}
               value={moduleId}
@@ -119,7 +121,9 @@ export function PermissionFormModal({ open, onClose, permission, modules, action
               error={fieldErr.moduleId}
             />
             <Select
+              searchable
               label="Action"
+              required
               placeholder="Choose…"
               options={actionOptions}
               value={actionId}

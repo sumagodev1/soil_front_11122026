@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ApiError } from '@/api/errors';
 import type { CriticalFarmer, CriticalFarmerDetail, PriorityFarmerOption, PriorityTicketRef } from '@/api/officerOps.api';
 import type { OfficerVisitDetailModalProps } from './OfficerVisitDetailModal';
+import { chooseValue, optionLabels, valueOf } from '@/test/select';
 
 const meta = { page: 1, limit: 20, total: 2, totalPages: 1 };
 const officer = {
@@ -212,10 +213,8 @@ describe('<CriticalFarmersPage>', () => {
     expect(lastQuery()).toMatchObject({ priority: 'NORMAL' });
     await user.click(within(screen.getByRole('group', { name: 'Follow-up status' })).getByRole('button', { name: 'Resolved' }));
     expect(lastQuery()).toMatchObject({ followUpStatus: 'RESOLVED' });
-    await waitFor(() =>
-      expect(within(screen.getByLabelText('Officer')).getByRole('option', { name: 'Sachin Patil (OFF-000001)' })).toBeInTheDocument(),
-    );
-    await user.selectOptions(screen.getByLabelText('Officer'), 'o1');
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Officer'))).toContain('Sachin Patil (OFF-000001)'));
+    chooseValue(screen.getByLabelText('Officer'), 'o1');
     expect(lastQuery()).toMatchObject({ officerId: 'o1' });
     const marked = screen.getByRole('group', { name: 'Marked' });
     await user.type(within(marked).getByLabelText('Marked from'), '2026-12-01');
@@ -264,9 +263,11 @@ describe('<CriticalFarmersPage>', () => {
     await user.selectOptions(within(d).getByLabelText('Priority'), 'CRITICAL');
     await user.type(within(d).getByLabelText('Reason'), '  Crop failing badly  ');
     await waitFor(() =>
-      expect(within(d).getByRole('option', { name: 'Complaint TKT-000012 · Crop disease · Leaves turning yellow' })).toBeInTheDocument(),
+      expect(optionLabels(within(d).getByLabelText('Complaint / query reference (optional)'))).toContain(
+        'Complaint TKT-000012 · Crop disease · Leaves turning yellow',
+      ),
     );
-    await user.selectOptions(within(d).getByLabelText('Complaint / query reference (optional)'), 'tk1');
+    chooseValue(within(d).getByLabelText('Complaint / query reference (optional)'), 'tk1');
     await user.type(within(d).getByLabelText('Admin remarks (optional)'), 'Call first');
     await user.click(within(d).getByRole('button', { name: 'Mark priority' }));
     expect(api.mark).toHaveBeenCalledWith({
@@ -337,7 +338,7 @@ describe('<CriticalFarmersPage>', () => {
     const form = await screen.findByRole('dialog', { name: 'Change priority' });
     expect(within(form).getByLabelText('Reason')).toHaveValue('Crop failing after the last spray');
     expect(within(form).getByLabelText('Admin remarks (optional)')).toHaveValue('Visit this week');
-    await waitFor(() => expect(within(form).getByLabelText('Complaint / query reference (optional)')).toHaveValue('tk1'));
+    await waitFor(() => expect(valueOf(within(form).getByLabelText('Complaint / query reference (optional)'))).toBe('tk1'));
     await user.selectOptions(within(form).getByLabelText('Priority'), 'NORMAL');
     expect(within(form).getByText('Changing to Normal marks the follow-up Resolved.')).toBeInTheDocument();
     expect(within(form).getByLabelText('Reason (optional)')).toBeInTheDocument();
@@ -401,7 +402,7 @@ describe('<CriticalFarmersPage>', () => {
     await waitFor(() => expect(toastError).toHaveBeenCalledWith('You do not have access to this farmer'));
     expect(api.get).not.toHaveBeenCalled();
     // Without officers:list the Officer filter still offers "No Officer assigned".
-    expect(within(screen.getByLabelText('Officer')).getByRole('option', { name: 'No Officer assigned' })).toBeInTheDocument();
+    expect(optionLabels(screen.getByLabelText('Officer'))).toContain('No Officer assigned');
     expect(officerOptions).not.toHaveBeenCalled();
   });
 

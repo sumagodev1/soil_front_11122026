@@ -284,6 +284,7 @@ export function InvoicesPage() {
         )}
         {can('tiers:list') && (
           <Select
+            searchable
             className="w-44"
             aria-label={poi ? "Buyer's tier" : "Seller's tier"}
             placeholder="All tiers"

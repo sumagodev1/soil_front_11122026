@@ -70,6 +70,7 @@ export function ResetPasswordModal({ user, onClose }: { user: User | null; onClo
         {error && <Alert tone="error">{error}</Alert>}
         <TextField
           label="New password"
+          required
           type="password"
           autoComplete="new-password"
           value={password}
@@ -79,6 +80,7 @@ export function ResetPasswordModal({ user, onClose }: { user: User | null; onClo
         <PasswordRules value={password} />
         <TextField
           label="Confirm new password"
+          required
           type="password"
           autoComplete="new-password"
           value={confirm}

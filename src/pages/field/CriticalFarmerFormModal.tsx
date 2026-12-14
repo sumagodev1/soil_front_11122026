@@ -196,6 +196,7 @@ export function CriticalFarmerFormModal({ open, current, farmerId, onClose, onSa
           onChange={(e) => setReason(e.target.value)}
         />
         <Select
+          searchable
           label="Complaint / query reference (optional)"
           placeholder={!targetId ? 'Choose a farmer first' : tickets.loading ? 'Loading…' : 'None'}
           disabled={!targetId}

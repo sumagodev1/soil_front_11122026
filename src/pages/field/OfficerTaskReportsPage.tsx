@@ -177,6 +177,7 @@ export function OfficerTaskReportsPage() {
         />
         {officers.data !== null || f.officerId ? (
           <Select
+            searchable
             className="w-52"
             aria-label="Officer"
             placeholder="All officers"
@@ -188,6 +189,7 @@ export function OfficerTaskReportsPage() {
         {canTaskLists && (
           <>
             <RefSelect
+              searchable
               label="Position"
               placeholder="All positions"
               options={options.data?.designations}
@@ -202,6 +204,7 @@ export function OfficerTaskReportsPage() {
               onChange={(priorityId) => setFilter({ priorityId })}
             />
             <RefSelect
+              searchable
               label="Category"
               placeholder="All categories"
               options={options.data?.categories}

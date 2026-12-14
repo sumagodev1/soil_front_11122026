@@ -476,6 +476,7 @@ export function VisitFilterBar({
         )}
         {tiers !== undefined && (
           <Select
+            searchable
             className="w-40"
             aria-label="Role"
             placeholder="All roles"

@@ -72,6 +72,7 @@ export function CropResultsPage() {
           placeholder="Search farmer, Farmer ID, mobile or other crop"
         />
         <Select
+          searchable
           className="w-44"
           aria-label="Crop"
           placeholder="All crops"

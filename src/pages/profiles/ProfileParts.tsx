@@ -328,6 +328,7 @@ export function LocationCascade({
         const levels = [...new Set(s.options.map((o) => LEVEL_LABEL[o.level]))].join(' / ') || 'Location';
         return (
           <Select
+            searchable
             key={i}
             aria-label={levels}
             placeholder={s.options.length ? `Choose ${levels}` : 'Nothing active here'}

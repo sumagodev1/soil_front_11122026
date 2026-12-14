@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ApiError } from '@/api/errors';
 import type { MappingHistoryRow, MappingOfficer, MappingRow } from '@/api/officerMapping.api';
 import type { Officer, OfficerActivity } from '@/api/profiles.api';
+import { chooseValue, optionLabels } from '@/test/select';
 
 const meta = (total: number) => ({ page: 1, limit: 20, total, totalPages: 1 });
 const officers: MappingOfficer[] = [
@@ -156,16 +157,13 @@ beforeEach(() => {
 
 describe('<OfficerDistributorMappingPage>', () => {
   it('asks for an officer first; ?officerId= preselects it and loads both lists', async () => {
-    const user = userEvent.setup();
     const router = renderAt();
     expect(await screen.findByText('Choose an officer to see and change their distributors.')).toBeInTheDocument();
     expect(api.list).not.toHaveBeenCalled();
     const select = screen.getByLabelText('Officer');
-    await waitFor(() =>
-      expect(within(select).getByRole('option', { name: 'Ravi Patil (OFF-000001) · 2 distributors' })).toBeInTheDocument(),
-    );
-    expect(within(select).getByRole('option', { name: 'Sunita Jadhav (OFF-000002) · 1 distributor' })).toBeInTheDocument();
-    await user.selectOptions(select, 'o1');
+    await waitFor(() => expect(optionLabels(select)).toContain('Ravi Patil (OFF-000001) · 2 distributors'));
+    expect(optionLabels(select)).toContain('Sunita Jadhav (OFF-000002) · 1 distributor');
+    chooseValue(select, 'o1');
     expect(router.state.location.search).toBe('?officerId=o1');
 
     const left = await screen.findByRole('region', { name: 'Assigned to this officer' });
@@ -196,15 +194,15 @@ describe('<OfficerDistributorMappingPage>', () => {
     renderAt('/field/officer-distributor-mapping?officerId=o1');
     const right = await screen.findByRole('region', { name: 'Find distributors' });
     await within(right).findByText('Haveli Agro');
-    await waitFor(() => expect(within(within(right).getByLabelText('Role')).getByRole('option', { name: 'Sr. FSC' })).toBeInTheDocument());
-    expect(within(within(right).getByLabelText('Role')).queryByRole('option', { name: 'Old role' })).not.toBeInTheDocument();
-    await user.selectOptions(within(right).getByLabelText('Role'), 't1');
+    await waitFor(() => expect(optionLabels(within(right).getByLabelText('Role'))).toContain('Sr. FSC'));
+    expect(optionLabels(within(right).getByLabelText('Role'))).not.toContain('Old role');
+    chooseValue(within(right).getByLabelText('Role'), 't1');
     await waitFor(() => expect(searchCalls().at(-1)![0]).toMatchObject({ tierId: 't1' }));
     await user.selectOptions(within(right).getByLabelText('Mapping'), 'unmapped');
     await waitFor(() => expect(searchCalls().at(-1)![0]).toMatchObject({ tierId: 't1', mapped: 'unmapped' }));
     await user.type(within(right).getByLabelText('Search name, code or mobile'), 'Loni{Enter}');
     await waitFor(() => expect(searchCalls().at(-1)![0]).toMatchObject({ search: 'Loni', mapped: 'unmapped' }));
-    await user.selectOptions(await within(right).findByLabelText('State'), 's1');
+    chooseValue(await within(right).findByLabelText('State'), 's1');
     await waitFor(() => expect(searchCalls().at(-1)![0]).toMatchObject({ locationId: 's1' }));
     await user.click(within(right).getByRole('button', { name: 'Clear filters' }));
     await waitFor(() => {
@@ -331,12 +329,8 @@ describe('<OfficerDistributorMappingPage>', () => {
     await waitFor(() => expect(api.history.mock.calls.at(-1)![0]).toMatchObject({ action: 'MOVED' }));
     await user.selectOptions(screen.getByLabelText('Source'), 'DISTRIBUTOR_FORM');
     await waitFor(() => expect(api.history.mock.calls.at(-1)![0]).toMatchObject({ source: 'DISTRIBUTOR_FORM' }));
-    await waitFor(() =>
-      expect(
-        within(screen.getByLabelText('Officer (old or new)')).getByRole('option', { name: 'Sunita Jadhav (OFF-000002)' }),
-      ).toBeInTheDocument(),
-    );
-    await user.selectOptions(screen.getByLabelText('Officer (old or new)'), 'o2');
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Officer (old or new)'))).toContain('Sunita Jadhav (OFF-000002)'));
+    chooseValue(screen.getByLabelText('Officer (old or new)'), 'o2');
     await waitFor(() => expect(api.history.mock.calls.at(-1)![0]).toMatchObject({ officerId: 'o2', action: 'MOVED' }));
     const range = screen.getByRole('group', { name: 'Changed' });
     await user.type(within(range).getByLabelText('Changed to'), '2026-12-01');

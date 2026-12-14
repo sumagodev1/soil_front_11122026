@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { AdminOfficerTaskDetail, DailyWorkOfficer, DailyWorkReport } from '@/api/tasks.api';
 import { dailyRangeError } from './officerTaskParts';
 import { istToday } from './taskParts';
+import { chooseValue, optionLabels } from '@/test/select';
 
 const today = istToday();
 const officerRef = {
@@ -182,11 +183,9 @@ describe('<DailyWorkReportsPage>', () => {
     expect(within(old).getByText('Deactivated')).toBeInTheDocument();
 
     const officer = screen.getByLabelText('Officer');
-    await waitFor(() =>
-      expect(within(officer).getByRole('option', { name: 'Ramesh Kale (OFF-000005) · deactivated' })).toBeInTheDocument(),
-    );
-    expect(within(officer).getAllByRole('option')[0]).toHaveTextContent('All Officers');
-    expect(within(screen.getByLabelText('Position')).getByRole('option', { name: 'Senior Officer' })).toBeInTheDocument();
+    await waitFor(() => expect(optionLabels(officer)).toContain('Ramesh Kale (OFF-000005) · deactivated'));
+    expect(optionLabels(officer)[0]).toBe('All Officers');
+    expect(optionLabels(screen.getByLabelText('Position'))).toContain('Senior Officer');
   });
 
   it('View applies the filters; the date rules are checked before any request', async () => {
@@ -205,9 +204,11 @@ describe('<DailyWorkReportsPage>', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Reports are available for today and earlier dates.');
 
     fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-01-20' } });
-    await waitFor(() => expect(within(screen.getByLabelText('Officer')).getByRole('option', { name: /Asha Patil/ })).toBeInTheDocument());
-    await user.selectOptions(screen.getByLabelText('Officer'), 'of1');
-    await user.selectOptions(screen.getByLabelText('Position'), 'des1');
+    await waitFor(() =>
+      expect(optionLabels(screen.getByLabelText('Officer'))).toEqual(expect.arrayContaining([expect.stringMatching(/Asha Patil/)])),
+    );
+    chooseValue(screen.getByLabelText('Officer'), 'of1');
+    chooseValue(screen.getByLabelText('Position'), 'des1');
     await user.click(screen.getByRole('button', { name: 'View' }));
     await waitFor(() =>
       expect(lastQuery()).toMatchObject({ officerId: 'of1', designationId: 'des1', from: '2026-01-01', to: '2026-01-20' }),

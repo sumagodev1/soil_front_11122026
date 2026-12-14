@@ -124,6 +124,7 @@ export function RoleFormModal({ open, onClose, role, onSaved }: Props) {
         {formError && <Alert tone="error">{formError}</Alert>}
         <TextField
           label="Name"
+          required
           value={form.name}
           maxLength={100}
           disabled={editing && role!.isSystem}
@@ -136,6 +137,7 @@ export function RoleFormModal({ open, onClose, role, onSaved }: Props) {
         />
         <TextField
           label="Code"
+          required={!editing}
           value={form.code}
           maxLength={50}
           disabled={editing}

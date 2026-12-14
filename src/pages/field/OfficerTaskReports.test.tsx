@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ApiError } from '@/api/errors';
 import type { AdminOfficerTaskDetail, DailyWorkOfficer, OfficerTaskReport } from '@/api/tasks.api';
+import { optionLabels } from '@/test/select';
 
 const meta = { page: 1, limit: 20, total: 1, totalPages: 1 };
 const officerRef = {
@@ -187,11 +188,7 @@ describe('<OfficerTaskReportsPage>', () => {
     expect(within(row).getByText('Not Reviewed')).toBeInTheDocument();
     expect(within(row).getByRole('button', { name: 'Open report Visit Wagholi farmers' })).toBeInTheDocument();
     // Deactivated officers keep their reports.
-    await waitFor(() =>
-      expect(
-        within(screen.getByLabelText('Officer')).getByRole('option', { name: 'Ramesh Kale (OFF-000005) · deactivated' }),
-      ).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Officer'))).toContain('Ramesh Kale (OFF-000005) · deactivated'));
     expect(taskOfficers).not.toHaveBeenCalled();
   });
 

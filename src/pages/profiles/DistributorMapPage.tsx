@@ -85,6 +85,7 @@ export function DistributorMapPage() {
       <div className="mb-3 flex flex-wrap items-center gap-3">
         {can('tiers:list') && (
           <Select
+            searchable
             className="w-48"
             aria-label="Role"
             placeholder="All roles"

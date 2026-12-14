@@ -7,6 +7,7 @@ import type { Crop } from '@/api/crops.api';
 import type { FarmerDetail } from '@/api/farmerManagement.api';
 import type { CorrectionResult, Farm, Plantation, ScheduleActivityItem } from '@/api/schedules.api';
 import type { ActivityDetailModalProps } from '@/pages/schedules/ActivityDetailModal';
+import { chooseValue, optionLabels } from '@/test/select';
 
 const farmer = {
   id: 'f1',
@@ -402,11 +403,11 @@ describe('Farmer record: farms & plantations and schedule (step 14)', () => {
     expect(cropList).toHaveBeenCalledWith({ status: 'active' });
     const crop = within(dialog).getByLabelText('Crop');
     await waitFor(() => expect(crop).toBeEnabled());
-    expect(within(crop).getByRole('option', { name: 'Tomato (current)' })).toBeInTheDocument();
-    await user.selectOptions(crop, 'c3');
+    expect(optionLabels(crop)).toContain('Tomato (current)');
+    chooseValue(crop, 'c3');
     const variety = within(dialog).getByLabelText('Variety');
-    expect(within(variety).queryByRole('option', { name: 'Old one' })).not.toBeInTheDocument();
-    await user.selectOptions(variety, 'v3');
+    expect(optionLabels(variety)).not.toContain('Old one');
+    chooseValue(variety, 'v3');
     await user.type(within(dialog).getByLabelText('Reason'), 'Farmer planted chilli, not tomato');
     await user.click(within(dialog).getByRole('button', { name: 'Correct and recalculate' }));
     await waitFor(() =>
@@ -428,7 +429,7 @@ describe('Farmer record: farms & plantations and schedule (step 14)', () => {
     await screen.findByRole('region', { name: 'Farm: Home field' });
     await user.click(screen.getByRole('button', { name: 'Correct Tomato · Abhinav' }));
     const dialog = await screen.findByRole('dialog', { name: 'Correct plantation' });
-    await user.selectOptions(within(dialog).getByLabelText('Variety'), 'other');
+    chooseValue(within(dialog).getByLabelText('Variety'), 'other');
     await user.type(within(dialog).getByLabelText('Reason'), 'Variety was entered wrong');
     await user.click(within(dialog).getByRole('button', { name: 'Correct and recalculate' }));
     expect(within(dialog).getByText('Variety name: 2–60 characters')).toBeInTheDocument();
@@ -502,9 +503,9 @@ describe('Farmer record: farms & plantations and schedule (step 14)', () => {
     await waitFor(() => expect(within(dialog).getByLabelText('Crop')).toBeEnabled());
     const variety = within(dialog).getByLabelText('Variety');
     // "Abhinav" may be typed text: the listed one is not marked as the current one.
-    expect(within(variety).getByRole('option', { name: 'Abhinav' })).toBeInTheDocument();
-    expect(within(variety).queryByRole('option', { name: /\(current\)/ })).not.toBeInTheDocument();
-    await user.selectOptions(variety, 'v1');
+    expect(optionLabels(variety)).toContain('Abhinav');
+    expect(optionLabels(variety)).not.toContainEqual(expect.stringMatching(/\(current\)/));
+    chooseValue(variety, 'v1');
     await user.type(within(dialog).getByLabelText('Reason'), 'Link to the listed variety');
     await user.click(within(dialog).getByRole('button', { name: 'Correct and recalculate' }));
     expect(within(dialog).queryByText('Change the plantation date, the crop or the variety')).not.toBeInTheDocument();

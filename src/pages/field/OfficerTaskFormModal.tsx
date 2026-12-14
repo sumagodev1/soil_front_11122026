@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { FileText, Paperclip, Users, X } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { FileText, Users, X } from 'lucide-react';
 import { errorMessage, toApiError, type ApiError } from '@/api/errors';
 import { uploadFile } from '@/api/notifications.api';
 import {
@@ -14,6 +14,7 @@ import {
 import { Alert } from '@/components/common/Alert';
 import { Button } from '@/components/common/Button';
 import { Checkbox } from '@/components/common/Checkbox';
+import { FileDropzone } from '@/components/common/FileDropzone';
 import { Modal } from '@/components/common/Modal';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Select } from '@/components/common/Select';
@@ -241,6 +242,7 @@ function AudienceField({
           <div className="flex flex-wrap items-center gap-2">
             <SearchInput className="w-full sm:w-56" value={search} onChange={setSearch} placeholder="Search officer name, code or mobile" />
             <Select
+              searchable
               className="w-40"
               aria-label="Officer position"
               placeholder="All positions"
@@ -249,6 +251,7 @@ function AudienceField({
               onChange={(e) => setDesignationId(e.target.value)}
             />
             <Select
+              searchable
               className="w-44"
               aria-label="Officer district"
               placeholder="All districts"
@@ -395,7 +398,6 @@ export function OfficerTaskFormModal({ open, task, onClose, onSaved }: OfficerTa
   const [saving, setSaving] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [uploading, setUploading] = useState(0);
-  const fileInput = useRef<HTMLInputElement>(null);
   const preview = useAudiencePreview(draft.audience, open && !editing);
 
   const resetKey = `${open}|${task?.id ?? ''}|${task?.updatedAt ?? ''}`;
@@ -533,9 +535,7 @@ export function OfficerTaskFormModal({ open, task, onClose, onSaved }: OfficerTa
     }
   }
 
-  async function addFiles(list: FileList | null) {
-    const files = [...(list ?? [])];
-    if (fileInput.current) fileInput.current.value = '';
+  async function addFiles(files: File[]) {
     if (!files.length) return;
     if (files.some((f) => !hasAcceptedExtension(f.name))) {
       setErrors((x) => ({ ...x, attachmentFileKeys: ATTACHMENT_TYPES_MESSAGE }));
@@ -657,6 +657,7 @@ export function OfficerTaskFormModal({ open, task, onClose, onSaved }: OfficerTa
             error={errors.priorityId}
           />
           <Select
+            searchable
             label="Category"
             required
             placeholder="Choose a category"
@@ -699,31 +700,20 @@ export function OfficerTaskFormModal({ open, task, onClose, onSaved }: OfficerTa
               ))}
             </ul>
           )}
-          <input
-            ref={fileInput}
-            type="file"
+          <FileDropzone
+            id="officer-task-attachments"
+            // The heading above names the field; the input keeps its own name for screen readers.
+            className="[&>label]:sr-only"
+            label="Attachment files"
             multiple
             accept={ATTACHMENT_ACCEPT}
-            className="sr-only"
-            aria-label="Attachment files"
-            tabIndex={-1}
-            onChange={(e) => void addFiles(e.target.files)}
-          />
-          <Button
-            type="button"
-            variant="secondary"
-            loading={uploading > 0}
+            busy={uploading > 0}
             disabled={full}
-            title={full ? `Attach up to ${OFFICER_TASK_MAX_ATTACHMENTS} files.` : undefined}
-            onClick={() => fileInput.current?.click()}
-          >
-            <Paperclip className="size-4" /> Add files
-          </Button>
-          {errors.attachmentFileKeys ? (
-            <p className="mt-1 text-xs text-red-600">{errors.attachmentFileKeys}</p>
-          ) : (
-            <p className="mt-1 text-xs text-slate-500">PDF, JPG, PNG, Word or Excel; size limit as in Settings → Uploads.</p>
-          )}
+            prompt={full ? `Attach up to ${OFFICER_TASK_MAX_ATTACHMENTS} files.` : undefined}
+            error={errors.attachmentFileKeys}
+            hint="PDF, JPG, PNG, Word or Excel; size limit as in Settings → Uploads."
+            onFiles={addFiles}
+          />
         </div>
 
         {!editing && (

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ApiError } from '@/api/errors';
 import type { CropResult, CropResultDetail } from '@/api/monitoring.api';
+import { chooseValue, optionLabels } from '@/test/select';
 
 const meta = { page: 1, limit: 20, total: 2, totalPages: 1 };
 const farmer = { id: 'f1', code: 'FRM-000001', name: 'Ganesh Pawar', mobile: '9876500002', villagePath: 'Wagholi, Haveli, Pune' };
@@ -137,18 +138,14 @@ describe('<CropResultsPage>', () => {
     expect(within(deleted).getByText('Deleted by farmer')).toBeInTheDocument();
 
     // Crop filter: the options plus "Other crop".
-    await waitFor(() => expect(within(screen.getByLabelText('Crop')).getByRole('option', { name: 'Grapes' })).toBeInTheDocument());
-    await user.selectOptions(screen.getByLabelText('Crop'), 'OTHER');
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Crop'))).toContain('Grapes'));
+    chooseValue(screen.getByLabelText('Crop'), 'OTHER');
     expect(lastQuery()).toMatchObject({ cropId: 'OTHER' });
-    await waitFor(() =>
-      expect(within(screen.getByLabelText('Officer')).getByRole('option', { name: 'Sachin Patil (OFF-000001)' })).toBeInTheDocument(),
-    );
-    await user.selectOptions(screen.getByLabelText('Officer'), 'o1');
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Officer'))).toContain('Sachin Patil (OFF-000001)'));
+    chooseValue(screen.getByLabelText('Officer'), 'o1');
     expect(lastQuery()).toMatchObject({ officerId: 'o1' });
-    await waitFor(() =>
-      expect(within(screen.getByLabelText('Distributor')).getByRole('option', { name: 'Krishna Agro (DST-000001)' })).toBeInTheDocument(),
-    );
-    await user.selectOptions(screen.getByLabelText('Distributor'), 'none');
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Distributor'))).toContain('Krishna Agro (DST-000001)'));
+    chooseValue(screen.getByLabelText('Distributor'), 'none');
     expect(lastQuery()).toMatchObject({ distributorId: 'none' });
     await user.selectOptions(screen.getByLabelText('Deleted by farmer'), 'only');
     expect(lastQuery()).toMatchObject({ deleted: 'only' });

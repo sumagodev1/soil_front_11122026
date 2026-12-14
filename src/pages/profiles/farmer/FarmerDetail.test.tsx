@@ -13,6 +13,7 @@ import type {
   FarmerVideo,
   PrivateNote,
 } from '@/api/farmerManagement.api';
+import { chooseValue, optionLabels } from '@/test/select';
 
 const farmer: FarmerDetail = {
   id: 'f1',
@@ -273,13 +274,16 @@ describe('<FarmerDetailPage>', () => {
 
   it('renders the record fields and the assignment history', async () => {
     renderAt();
-    const profile = await screen.findByRole('region', { name: 'Profile' });
-    expect(within(profile).getByText('FRM-000001')).toBeInTheDocument();
-    expect(within(profile).getByText(/^Yes, confirmed/)).toBeInTheDocument();
-    expect(within(profile).getByText('Marathi')).toBeInTheDocument();
-    expect(within(profile).getByText('Near the temple')).toBeInTheDocument();
-    expect(within(profile).getByText('Never')).toBeInTheDocument(); // last login
-    expect(within(profile).getByRole('button', { name: 'Open Farmer photo full size' })).toBeInTheDocument();
+    const personal = await screen.findByRole('region', { name: 'Personal details' });
+    expect(within(personal).getByText('FRM-000001')).toBeInTheDocument();
+    expect(within(personal).getByText('Marathi')).toBeInTheDocument();
+    const contact = screen.getByRole('region', { name: 'Contact' });
+    expect(within(contact).getByText(/^Yes, confirmed/)).toBeInTheDocument();
+    expect(within(contact).getByText('Near the temple')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'App account' })).getByText('Never')).toBeInTheDocument(); // last login
+    // Header card: photo and key facts.
+    expect(screen.getByRole('button', { name: 'Open Farmer photo full size' })).toBeInTheDocument();
+    expect(within(screen.getByLabelText('Key facts')).getByText('Never logged in')).toBeInTheDocument();
     expect(screen.getByText('New')).toBeInTheDocument();
     expect(screen.getByText('Self-registered')).toBeInTheDocument();
     const assigned = screen.getByRole('region', { name: 'Assigned to' });
@@ -318,14 +322,14 @@ describe('<FarmerDetailPage>', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Reassign Ganesh Pawar' });
     expect(assignmentOptions).toHaveBeenCalledWith('f1');
     const officer = await within(dialog).findByLabelText('Officer');
-    expect(within(officer).getByRole('option', { name: 'Ravi Patil (OFF-0001) (current)' })).toBeInTheDocument();
+    expect(optionLabels(officer)).toContain('Ravi Patil (OFF-0001) (current)');
 
     // Nothing chosen and no reason.
     await user.click(within(dialog).getByRole('button', { name: 'Reassign' }));
     expect(within(dialog).getByText('Choose a new officer or distributor')).toBeInTheDocument();
     expect(within(dialog).getByText('Reason: at least 5 characters')).toBeInTheDocument();
 
-    await user.selectOptions(officer, 'o2');
+    chooseValue(officer, 'o2');
     await user.type(within(dialog).getByLabelText('Reason'), 'odd');
     await user.click(within(dialog).getByRole('button', { name: 'Reassign' }));
     expect(within(dialog).getByText('Reason: at least 5 characters')).toBeInTheDocument();
@@ -348,7 +352,7 @@ describe('<FarmerDetailPage>', () => {
     renderAt();
     await user.click(await screen.findByRole('button', { name: /Reassign/ }));
     const dialog = await screen.findByRole('dialog');
-    await user.selectOptions(await within(dialog).findByLabelText('Officer'), 'o2');
+    chooseValue(await within(dialog).findByLabelText('Officer'), 'o2');
     await user.type(within(dialog).getByLabelText('Reason'), 'Area change');
     await user.click(within(dialog).getByRole('button', { name: 'Reassign' }));
     expect(await within(dialog).findByText(/changed meanwhile/)).toBeInTheDocument();
@@ -393,6 +397,7 @@ describe('<FarmerDetailPage>', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Upload documents' });
     const file = new File(['%PDF'], 'report.pdf', { type: 'application/pdf' });
     await user.upload(within(dialog).getByLabelText('Files'), file);
+    expect(within(dialog).getByText('report.pdf')).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText('Lab name'), 'Pune Lab');
     await user.click(within(dialog).getByRole('button', { name: 'Upload' }));
     await waitFor(() =>

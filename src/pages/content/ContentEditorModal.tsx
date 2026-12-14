@@ -311,6 +311,7 @@ export function ContentEditorModal({
         {slug === 'crop-guidance' && (
           <div className="grid gap-3 sm:grid-cols-3">
             <Select
+              searchable
               label="Crop"
               required
               placeholder="Choose"
@@ -319,6 +320,7 @@ export function ContentEditorModal({
               onChange={(e) => setF((x) => ({ ...x, cropId: e.target.value, stageId: '' }))}
             />
             <Select
+              searchable
               label="Guidance category"
               required
               placeholder="Choose"
@@ -329,6 +331,7 @@ export function ContentEditorModal({
               onChange={(e) => set('categoryId', e.target.value)}
             />
             <Select
+              searchable
               label="Stage (optional)"
               placeholder="All stages"
               options={(crop?.stages ?? []).map((s) => ({ value: s.id, label: `${s.name} (day ${s.startDay}–${s.endDay})` }))}
@@ -382,6 +385,7 @@ export function ContentEditorModal({
               )}
               {screen?.params.includes('productId') && (
                 <Select
+                  searchable
                   label="Product"
                   required
                   placeholder="Choose"
@@ -392,6 +396,7 @@ export function ContentEditorModal({
               )}
               {screen?.params.includes('cropId') && (
                 <Select
+                  searchable
                   label="Crop"
                   required
                   placeholder="Choose"
@@ -402,6 +407,7 @@ export function ContentEditorModal({
               )}
               {screen?.params.includes('contentId') && (
                 <Select
+                  searchable
                   label={f.linkScreen === 'KNOWLEDGE_VIDEO' ? 'Video' : 'Article'}
                   required
                   placeholder="Choose"

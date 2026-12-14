@@ -253,6 +253,7 @@ function ResolveModal({ action, onClose, onDone }: { action: Action | null; onCl
           ) : (
             <>
               <Select
+                searchable
                 label={`Villages in ${r?.taluka.name ?? 'the Taluka'}`}
                 required
                 placeholder={siblings.data?.length ? 'Choose the village' : 'No active villages here'}

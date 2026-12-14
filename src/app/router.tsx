@@ -88,11 +88,6 @@ const DistributorReportsPage = lazyPage(() => import('@/pages/reports/ReportsPag
 const OfficerReportsPage = lazyPage(() => import('@/pages/reports/ReportsPage'), 'OfficerReportsPage');
 
 /** Permission check first, then the (possibly lazy) page. */
-function ModulesRedirect() {
-  const deleted = new URLSearchParams(window.location.search).get('tab') === 'deleted';
-  return <Navigate to={`/permissions?tab=modules${deleted ? '&show=deleted' : ''}`} replace />;
-}
-
 function guarded(permission: string, page: ReactNode) {
   return (
     <ProtectedRoute permission={permission}>
@@ -141,7 +136,7 @@ export const router = createBrowserRouter([
               { path: '/roles/:id', element: guarded('roles:view', <RoleDetailPage />) },
               { path: '/permissions', element: guarded('permissions:list', <PermissionsPage />) },
               // Modules and Menus now live on the Permissions page; old links and bookmarks land there.
-              { path: '/modules', element: <ModulesRedirect /> },
+              { path: '/modules', element: <Navigate to="/permissions?tab=modules" replace /> },
               { path: '/menus', element: <Navigate to="/permissions?tab=menus" replace /> },
               { path: '/audit-logs', element: guarded('audit_logs:list', <AuditLogsPage />) },
               { path: '/masters/locations', element: guarded('locations:list', <LocationsPage />) },

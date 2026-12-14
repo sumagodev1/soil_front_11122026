@@ -123,7 +123,8 @@ export function ActionsPanel({
         message={
           deleting && (
             <>
-              Delete the action <strong>{deleting.name}</strong> ({deleting.code})? You can restore it from the Deleted list.
+              Delete the action <strong>{deleting.name}</strong> ({deleting.code})? It is no longer offered as a column of the permission
+              matrix.
             </>
           )
         }
@@ -219,13 +220,14 @@ function ActionFormModal({
         {error && <Alert tone="error">{error}</Alert>}
         <TextField
           label="Code"
+          required={!editing}
           value={code}
           disabled={!!editing}
           onChange={(e) => setCode(e.target.value.toLowerCase().replace(/\s+/g, '_'))}
           error={errors.code}
           hint={editing ? 'The code cannot be changed.' : 'Used in permission keys, e.g. "approve" → invoices:approve.'}
         />
-        <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} maxLength={50} />
+        <TextField label="Name" required value={name} onChange={(e) => setName(e.target.value)} error={errors.name} maxLength={50} />
         <TextField
           label="Column order"
           type="number"

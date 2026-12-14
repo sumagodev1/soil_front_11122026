@@ -194,6 +194,7 @@ export function MenusPanel() {
           active={node.isActive}
           entityLabel={`menu ${node.title}`}
           readOnly={!canEdit}
+          notify={false}
           onToggle={async (next) => {
             await menusApi.setStatus(node.id, next);
             toast.success(`"${node.title}" ${next ? 'shown' : 'hidden'}`);

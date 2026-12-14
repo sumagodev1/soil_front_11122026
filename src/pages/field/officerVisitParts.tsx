@@ -127,6 +127,7 @@ export function OfficerSelect({
 }) {
   return (
     <Select
+      searchable
       className={className}
       aria-label={label}
       placeholder={placeholder}

@@ -118,6 +118,7 @@ export function ReassignFarmerModal({
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <Select
+                  searchable
                   label="Officer"
                   placeholder={farmer.officer ? `Keep ${farmer.officer.name}` : 'Keep without officer'}
                   value={officerId}
@@ -131,6 +132,7 @@ export function ReassignFarmerModal({
               </div>
               <div>
                 <Select
+                  searchable
                   label="Distributor"
                   placeholder={farmer.distributor ? `Keep ${farmer.distributor.businessName}` : 'Keep without distributor'}
                   value={distributorId}

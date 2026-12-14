@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { ArchiveRestore, FileUp, Pencil, Plus, Power, PowerOff, Trash2 } from 'lucide-react';
+import { FileUp, Pencil, Plus, Trash2 } from 'lucide-react';
 import { LocationImportModal } from './LocationImportModal';
 import {
   PARENTS,
@@ -16,11 +16,9 @@ import {
 import { toApiError } from '@/api/errors';
 import { LEVEL_LABEL, locationsApi, type Location } from '@/api/locations.api';
 import { Alert } from '@/components/common/Alert';
-import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { DataTable, type Column } from '@/components/common/DataTable';
-import { LiveDeletedToggle, useLiveOrDeleted } from '@/components/common/LiveDeletedToggle';
 import { Modal } from '@/components/common/Modal';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Pagination } from '@/components/common/Pagination';
@@ -28,15 +26,16 @@ import { ResetFiltersButton } from '@/components/common/ResetFiltersButton';
 import { RowActions } from '@/components/common/RowActions';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Select } from '@/components/common/Select';
+import { StatusToggle } from '@/components/common/StatusToggle';
 import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
 import { useCan } from '@/features/access/useCan';
 import { useListQuery } from '@/hooks/useListQuery';
-import { formatDateTime } from '@/lib/format';
+import { useAsync } from '@/hooks/useAsync';
 
 /** The parents of a Village, State first — the first four columns of the Excel import template. */
 const PARENT_LEVELS = PARENTS.VILLAGE;
-const FILTERS = ['stateId', 'divisionId', 'districtId', 'talukaId', 'status', 'show'] as const;
+const FILTERS = ['stateId', 'divisionId', 'districtId', 'talukaId', 'status'] as const;
 const NONE = <span className="text-slate-400">—</span>;
 
 /**
@@ -47,19 +46,16 @@ const NONE = <span className="text-slate-400">—</span>;
 export function LocationsFlatView({ tabs }: { tabs: ReactNode }) {
   const { can } = useCan();
   const canDelete = can('locations:delete');
-  const [view, setView] = useLiveOrDeleted(canDelete);
-  const deletedView = view === 'deleted';
 
   const list = useListQuery<Location>({
     fetcher: (q, signal) => {
-      const { stateId, divisionId, districtId, talukaId, show, ...rest } = q;
+      const { stateId, divisionId, districtId, talukaId, ...rest } = q;
       const ancestorId = String(talukaId || districtId || divisionId || stateId || '');
       return locationsApi.list(
         {
           ...rest,
           level: 'VILLAGE',
           ...(ancestorId ? { ancestorId } : {}),
-          ...(show === 'deleted' && canDelete ? { deleted: 'true' } : {}),
         },
         signal,
       );
@@ -80,7 +76,6 @@ export function LocationsFlatView({ tabs }: { tabs: ReactNode }) {
   const [editing, setEditing] = useState<Location | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Location | null>(null);
   const [deactivating, setDeactivating] = useState<Location | null>(null);
-  const [restoring, setRestoring] = useState<Location | null>(null);
   const [importing, setImporting] = useState(false);
 
   const setStatus = async (l: Location, isActive: boolean) => {
@@ -107,19 +102,19 @@ export function LocationsFlatView({ tabs }: { tabs: ReactNode }) {
       { key: 'latitude', header: 'Latitude', cell: (l) => l.latitude ?? NONE },
       { key: 'longitude', header: 'Longitude', cell: (l) => l.longitude ?? NONE },
     ];
-    if (deletedView) {
-      cols.push({
-        key: 'deletedAt',
-        header: 'Deleted',
-        cell: (l) => <span className="whitespace-nowrap text-slate-600">{formatDateTime(l.deletedAt)}</span>,
-      });
-    } else {
-      cols.push({
-        key: 'status',
-        header: 'Status',
-        cell: (l) => <Badge tone={l.isActive ? 'green' : 'gray'}>{l.isActive ? 'Active' : 'Inactive'}</Badge>,
-      });
-    }
+    cols.push({
+      key: 'status',
+      header: 'Status',
+      cell: (l) => (
+        <StatusToggle
+          active={l.isActive}
+          entityLabel={`Village ${l.name}`}
+          readOnly={!can('locations:edit')}
+          notify={false}
+          onToggle={(next) => (next ? setStatus(l, true) : (setDeactivating(l), Promise.resolve()))}
+        />
+      ),
+    });
     cols.push({
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
@@ -127,35 +122,24 @@ export function LocationsFlatView({ tabs }: { tabs: ReactNode }) {
       cell: (l) => (
         <RowActions
           label={`Actions for ${l.name}`}
-          actions={
-            deletedView
-              ? [{ label: 'Restore', icon: ArchiveRestore, hidden: !canDelete, onClick: () => setRestoring(l) }]
-              : [
-                  { label: 'Edit', icon: Pencil, hidden: !can('locations:edit'), onClick: () => setEditing(l) },
-                  {
-                    label: l.isActive ? 'Deactivate' : 'Activate',
-                    icon: l.isActive ? PowerOff : Power,
-                    hidden: !can('locations:edit'),
-                    onClick: () =>
-                      l.isActive ? setDeactivating(l) : void setStatus(l, true).catch((e) => toast.error(toApiError(e).message)),
-                  },
-                  {
-                    label: 'Delete',
-                    icon: Trash2,
-                    danger: true,
-                    hidden: !canDelete,
-                    disabled: l.childCount > 0,
-                    hint: l.childCount > 0 ? `Has ${l.childCount} sub-location(s). Deactivate it instead.` : undefined,
-                    onClick: () => setDeleting(l),
-                  },
-                ]
-          }
+          actions={[
+            { label: 'Edit', icon: Pencil, hidden: !can('locations:edit'), onClick: () => setEditing(l) },
+            {
+              label: 'Delete',
+              icon: Trash2,
+              danger: true,
+              hidden: !canDelete,
+              disabled: l.childCount > 0,
+              hint: l.childCount > 0 ? `Has ${l.childCount} sub-location(s). Deactivate it instead.` : undefined,
+              onClick: () => setDeleting(l),
+            },
+          ]}
         />
       ),
     });
     return cols;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [can, deletedView, updateRow]);
+  }, [can, updateRow]);
 
   const filtered = !!params.search || !!params.filters.status || PARENT_LEVELS.some((l) => !!filterChain[l]);
 
@@ -165,7 +149,6 @@ export function LocationsFlatView({ tabs }: { tabs: ReactNode }) {
         title="Locations"
         description="Every village with its State, Division, District and Taluka — the same columns as the Excel import. Division is optional."
         actions={
-          !deletedView &&
           can('locations:create') && (
             <div className="flex flex-wrap gap-2">
               {can('locations:edit') && (
@@ -191,6 +174,7 @@ export function LocationsFlatView({ tabs }: { tabs: ReactNode }) {
         {PARENT_LEVELS.map((p) => (
           <Select
             key={p}
+            searchable
             className="w-44"
             aria-label={`Filter by ${LEVEL_LABEL[p]}`}
             placeholder={`All ${PLURAL[p]}`}
@@ -206,25 +190,18 @@ export function LocationsFlatView({ tabs }: { tabs: ReactNode }) {
           onChange={(search) => setParams({ search })}
           placeholder="Search village name or LGD code"
         />
-        {!deletedView && (
-          <Select
-            className="w-36"
-            aria-label="Filter by status"
-            placeholder="All statuses"
-            options={[
-              { value: 'active', label: 'Active' },
-              { value: 'inactive', label: 'Inactive' },
-            ]}
-            value={params.filters.status}
-            onChange={(e) => setParams({ filters: { status: e.target.value } })}
-          />
-        )}
-        <ResetFiltersButton active={list.hasFilters(['show'])} onClick={() => list.clearFilters(['show'])} />
-        {canDelete && (
-          <div className="ml-auto">
-            <LiveDeletedToggle value={view} onChange={setView} liveLabel="Locations" />
-          </div>
-        )}
+        <Select
+          className="w-36"
+          aria-label="Filter by status"
+          placeholder="All statuses"
+          options={[
+            { value: 'active', label: 'Active' },
+            { value: 'inactive', label: 'Inactive' },
+          ]}
+          value={params.filters.status}
+          onChange={(e) => setParams({ filters: { status: e.target.value } })}
+        />
+        <ResetFiltersButton active={list.hasFilters()} onClick={() => list.clearFilters()} />
       </div>
 
       <DataTable
@@ -236,14 +213,8 @@ export function LocationsFlatView({ tabs }: { tabs: ReactNode }) {
         onRetry={reload}
         sort={{ sortBy: params.sortBy, sortOrder: params.sortOrder }}
         onSortChange={(s) => setParams(s)}
-        emptyTitle={deletedView ? 'No deleted villages' : 'No villages found'}
-        emptyText={
-          filtered
-            ? 'Try a different search or filter.'
-            : deletedView
-              ? undefined
-              : 'Add the first one with "Add location", or import them from Excel.'
-        }
+        emptyTitle="No villages found"
+        emptyText={filtered ? 'Try a different search or filter.' : 'Add the first one with "Add location", or import them from Excel.'}
         footer={
           list.meta && (
             <Pagination meta={list.meta} onPageChange={(page) => setParams({ page })} onLimitChange={(limit) => setParams({ limit })} />
@@ -291,33 +262,13 @@ export function LocationsFlatView({ tabs }: { tabs: ReactNode }) {
         message={
           deleting && (
             <>
-              Delete Village <strong>{deleting.name}</strong>? You can restore it from the Deleted list. If it is in use, deactivate it
-              instead.
+              Delete Village <strong>{deleting.name}</strong>? If it is in use, deactivate it instead.
             </>
           )
         }
         onConfirm={async () => {
           await locationsApi.remove(deleting!.id);
           toast.success(`${deleting!.name} deleted`);
-          reload();
-        }}
-      />
-      <ConfirmDialog
-        open={!!restoring}
-        onClose={() => setRestoring(null)}
-        title="Restore location"
-        confirmLabel="Restore"
-        tone="primary"
-        message={
-          restoring && (
-            <>
-              Restore Village <strong>{restoring.name}</strong>? It comes back inactive.
-            </>
-          )
-        }
-        onConfirm={async () => {
-          await locationsApi.restore(restoring!.id);
-          toast.success(`${restoring!.name} restored (inactive)`);
           reload();
         }}
       />
@@ -372,6 +323,10 @@ function VillagePathFormModal({
   /** Names of prefilled ids, in case an option list does not (yet) hold them. */
   const [known, setKnown] = useState<Record<string, string>>({});
   const [village, setVillage] = useState('');
+  /** Adding: '' (none chosen), NEW (type a new name) or the id of an existing Village of the chosen Taluka. */
+  const [villageId, setVillageId] = useState('');
+  /** The existing Village picked in the Village dropdown: saving updates it instead of adding one. */
+  const [existing, setExisting] = useState<Location | null>(null);
   const [code, setCode] = useState('');
   const [lat, setLat] = useState('');
   const [lng, setLng] = useState('');
@@ -388,6 +343,38 @@ function VillagePathFormModal({
     if (firstNew >= 0 && PARENT_LEVELS.indexOf(l) > firstNew) return 'typed';
     return chain[l] === NEW ? 'new' : 'select';
   };
+  // The Villages already under the chosen (existing) Taluka; a new Taluka has none, so the name is typed.
+  const talukaId = adding && firstNew < 0 ? (chain.TALUKA ?? '') : '';
+  const villages = useAsync(() => (talukaId ? locationsApi.options(talukaId, 'VILLAGE') : Promise.resolve([])), [talukaId], adding);
+  const villagePicker = adding && firstNew < 0;
+  const typingVillage = !villagePicker || villageId === NEW;
+
+  /** Forget the Village choice (and what it filled in) when the path above it changes. */
+  const resetVillage = () => {
+    setVillageId('');
+    setExisting(null);
+    setVillage('');
+    setCode('');
+    setLat('');
+    setLng('');
+    setErrors((x) => ({ ...x, village: undefined, code: undefined, latitude: undefined, longitude: undefined }));
+  };
+  const chooseVillage = (id: string) => {
+    resetVillage();
+    setVillageId(id);
+    if (!id || id === NEW) return;
+    setVillage(villages.data?.find((o) => o.id === id)?.name ?? '');
+    locationsApi
+      .get(id)
+      .then((v) => {
+        setExisting(v);
+        setVillage(v.name);
+        setCode(v.code ?? '');
+        setLat(v.latitude?.toString() ?? '');
+        setLng(v.longitude?.toString() ?? '');
+      })
+      .catch((err) => setError(toApiError(err).message));
+  };
   const nameOf = (l: ParentLevel) => {
     if (mode(l) !== 'select') return (typed[l] ?? '').trim();
     const id = chain[l] ?? '';
@@ -400,6 +387,8 @@ function VillagePathFormModal({
     setTyped({});
     setKnown({});
     setVillage(editing?.name ?? '');
+    setVillageId('');
+    setExisting(null);
     setCode(editing?.code ?? '');
     setLat(editing?.latitude?.toString() ?? '');
     setLng(editing?.longitude?.toString() ?? '');
@@ -428,7 +417,7 @@ function VillagePathFormModal({
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     const fe: FormErrors = {};
-    if (adding) {
+    if (adding && !existing) {
       for (const l of PARENT_LEVELS) {
         const name = nameOf(l);
         const m = mode(l);
@@ -441,7 +430,9 @@ function VillagePathFormModal({
       }
     }
     const v = village.trim();
-    if (v.length < 2 || v.length > 100) fe.village = 'Village name must be 2–100 characters';
+    if (villagePicker && !villageId) fe.village = 'Choose a Village, or "+ Add new Village…"';
+    else if (villageId && villageId !== NEW && !existing) fe.village = 'The Village is still loading, try again';
+    else if (v.length < 2 || v.length > 100) fe.village = 'Village name must be 2–100 characters';
     if (code.trim() && !/^\d{1,20}$/.test(code.trim())) fe.code = 'Digits only, up to 20';
     const la = lat.trim() === '' ? null : Number(lat);
     const ln = lng.trim() === '' ? null : Number(lng);
@@ -456,8 +447,9 @@ function VillagePathFormModal({
     setSaving(true);
     setError(null);
     try {
-      if (editing) {
-        await locationsApi.update(editing.id, { name: v, code: code.trim() || null, latitude: la, longitude: ln });
+      const target = editing ?? existing;
+      if (target) {
+        await locationsApi.update(target.id, { name: v, code: code.trim() || null, latitude: la, longitude: ln });
         toast.success(`Village ${v} updated`);
       } else {
         const res = await locationsApi.createPath({
@@ -531,6 +523,7 @@ function VillagePathFormModal({
     return (
       <div key={l} className="space-y-2">
         <Select
+          searchable
           label={label}
           required={l !== 'DIVISION'}
           placeholder={l === 'DIVISION' ? 'None – directly under State' : `Select ${LEVEL_LABEL[l]}`}
@@ -546,6 +539,7 @@ function VillagePathFormModal({
           onChange={(e) => {
             setChain(pick(chain, PARENT_LEVELS, l, e.target.value));
             clearError(l);
+            resetVillage();
           }}
         />
         {m === 'new' && textBox}
@@ -560,18 +554,14 @@ function VillagePathFormModal({
       busy={saving}
       size="lg"
       title={editing ? `Edit Village ${editing.name}` : 'Add location'}
-      description={
-        editing
-          ? 'The State, Division, District and Taluka of a village cannot be changed.'
-          : 'Pick the State, Division, District and Taluka, or choose "+ Add new" to create one.'
-      }
+      description={editing ? 'The State, Division, District and Taluka of a village cannot be changed.' : undefined}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
           <Button type="submit" form="village-path-form" loading={saving}>
-            {editing ? 'Save' : 'Add'}
+            {editing || existing ? 'Save' : 'Add'}
           </Button>
         </>
       }
@@ -581,17 +571,39 @@ function VillagePathFormModal({
         {optionsError && adding && <Alert tone="error">{optionsError}</Alert>}
         <div className="grid gap-3 sm:grid-cols-2">{PARENT_LEVELS.map(parentField)}</div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <TextField
-            label="Village"
-            required
-            value={village}
-            onChange={(e) => {
-              setVillage(e.target.value);
-              clearError('village');
-            }}
-            error={errors.village}
-            maxLength={100}
-          />
+          <div className="space-y-2">
+            {villagePicker && (
+              <Select
+                searchable
+                label="Village"
+                required
+                placeholder="Select Village"
+                disabled={!chain.TALUKA}
+                options={[
+                  ...(villages.data ?? []).map((o) => ({ value: o.id, label: o.name })),
+                  { value: NEW, label: '+ Add new Village…' },
+                ]}
+                value={villageId}
+                error={villageId === NEW ? undefined : errors.village}
+                onChange={(e) => chooseVillage(e.target.value)}
+              />
+            )}
+            {existing && <p className="text-xs text-slate-500">Already exists: saving updates its LGD code and coordinates.</p>}
+            {typingVillage && (
+              <TextField
+                label={villagePicker ? 'New Village name' : 'Village'}
+                required
+                value={village}
+                onChange={(e) => {
+                  setVillage(e.target.value);
+                  clearError('village');
+                }}
+                error={errors.village}
+                hint={adding && !villagePicker ? 'New, because the level above is new.' : undefined}
+                maxLength={100}
+              />
+            )}
+          </div>
           <TextField
             label="Village LGD Code (optional)"
             value={code}

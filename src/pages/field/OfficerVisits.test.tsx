@@ -6,6 +6,7 @@ import { ApiError } from '@/api/errors';
 import type { AssignedVisit, AssignTargets, FieldOfficer, OfficerVisit, OfficerVisitDetail, OfficerVisitOptions } from '@/api/visits.api';
 import { istWeekStart } from './officerVisitParts';
 import { istToday } from './taskParts';
+import { chooseValue, optionLabels } from '@/test/select';
 
 const meta = { page: 1, limit: 20, total: 2, totalPages: 1 };
 const officerRef = {
@@ -261,9 +262,11 @@ describe('<OfficerVisitsPage> visits tab', () => {
     );
     await user.selectOptions(screen.getByLabelText('Purpose'), 'pu2');
     await user.selectOptions(screen.getByLabelText('Critical follow-up'), 'true');
-    await waitFor(() => expect(within(screen.getByLabelText('Officer')).getByRole('option', { name: /Vikas Shinde/ })).toBeInTheDocument());
-    await user.selectOptions(screen.getByLabelText('Officer'), 'of2');
-    await user.selectOptions(screen.getByLabelText('Position'), 'des1');
+    await waitFor(() =>
+      expect(optionLabels(screen.getByLabelText('Officer'))).toEqual(expect.arrayContaining([expect.stringMatching(/Vikas Shinde/)])),
+    );
+    chooseValue(screen.getByLabelText('Officer'), 'of2');
+    chooseValue(screen.getByLabelText('Position'), 'des1');
     expect(lastQuery()).toMatchObject({
       visitType: 'NEW_FARMER_ENQUIRY',
       purposeId: 'pu2',
@@ -344,8 +347,12 @@ describe('Assign Visit', () => {
     expect(within(dialog).getByText('Instructions is required.')).toBeInTheDocument();
     expect(create).not.toHaveBeenCalled();
 
-    await waitFor(() => expect(within(dialog).getByRole('option', { name: /Vikas Shinde/ })).toBeInTheDocument());
-    await user.selectOptions(within(dialog).getByLabelText('Officer'), 'of2');
+    await waitFor(() =>
+      expect(optionLabels(within(dialog).getByLabelText('Officer'))).toEqual(
+        expect.arrayContaining([expect.stringMatching(/Vikas Shinde/)]),
+      ),
+    );
+    chooseValue(within(dialog).getByLabelText('Officer'), 'of2');
     expect(within(dialog).getByText(/no app login yet/)).toBeInTheDocument();
     await waitFor(() => expect(targetsFn).toHaveBeenCalledWith({ officerId: 'of2' }));
     await user.click(await within(dialog).findByRole('button', { name: /Ramesh Jadhav/ }));
@@ -385,8 +392,10 @@ describe('Assign Visit', () => {
     await screen.findByText('Ramesh Jadhav');
     await user.click(screen.getByRole('button', { name: /Assign Visit/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Assign Visit' });
-    await waitFor(() => expect(within(dialog).getByRole('option', { name: /Asha Patil/ })).toBeInTheDocument());
-    await user.selectOptions(within(dialog).getByLabelText('Officer'), 'of1');
+    await waitFor(() =>
+      expect(optionLabels(within(dialog).getByLabelText('Officer'))).toEqual(expect.arrayContaining([expect.stringMatching(/Asha Patil/)])),
+    );
+    chooseValue(within(dialog).getByLabelText('Officer'), 'of1');
     await user.click(within(dialog).getByRole('radio', { name: 'Farmer enquiry' }));
     await user.click(await within(dialog).findByRole('button', { name: /Sunil More/ }));
     fireEvent.change(within(dialog).getByLabelText('Due date'), { target: { value: '2099-01-01' } });
@@ -404,8 +413,12 @@ describe('Assign Visit', () => {
 
     await user.click(screen.getByRole('button', { name: /Assign Visit/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Assign Visit' });
-    await waitFor(() => expect(within(dialog).getByRole('option', { name: /Vikas Shinde/ })).toBeInTheDocument());
-    await user.selectOptions(within(dialog).getByLabelText('Officer'), 'of2');
+    await waitFor(() =>
+      expect(optionLabels(within(dialog).getByLabelText('Officer'))).toEqual(
+        expect.arrayContaining([expect.stringMatching(/Vikas Shinde/)]),
+      ),
+    );
+    chooseValue(within(dialog).getByLabelText('Officer'), 'of2');
     await user.click(await within(dialog).findByRole('button', { name: /Ramesh Jadhav/ }));
     fireEvent.change(within(dialog).getByLabelText('Due date'), { target: { value: '2099-01-01' } });
     await user.type(within(dialog).getByLabelText('Instructions'), 'Check the drip irrigation.');

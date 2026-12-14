@@ -123,6 +123,7 @@ export function CropSchedulesPage() {
               <h2 className="text-lg font-semibold text-slate-900">{crop.name}</h2>
               {(versions.data ?? []).length > 0 && (
                 <Select
+                  searchable
                   className="w-56"
                   aria-label="Version"
                   options={(versions.data ?? []).map((v) => ({

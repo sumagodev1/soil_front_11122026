@@ -402,18 +402,16 @@ export function CorrectProfileModal({
                 error={err('email')}
                 maxLength={255}
               />
-              <div className="flex items-start gap-3">
-                <ImageThumb fileKey={f.selfPhotoKey} alt="Self photo" className="size-16" />
-                <FileField
-                  label="Self photo"
-                  required={complete}
-                  purpose="DIST_SELF_PHOTO"
-                  accept={PHOTO}
-                  value={f.selfPhotoKey}
-                  onChange={(k) => set('selfPhotoKey', k)}
-                  onUploading={busyUpload}
-                />
-              </div>
+              <FileField
+                label="Self photo"
+                required={complete}
+                purpose="DIST_SELF_PHOTO"
+                accept={PHOTO}
+                round
+                value={f.selfPhotoKey}
+                onChange={(k) => set('selfPhotoKey', k)}
+                onUploading={busyUpload}
+              />
             </div>
             {err('selfPhotoKey') && <p className="mt-1 text-xs text-red-600">{err('selfPhotoKey')}</p>}
           </Section>
@@ -526,18 +524,15 @@ export function CorrectProfileModal({
 
           <Section title="Photos">
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="flex items-start gap-3">
-                <ImageThumb fileKey={f.shopPhotoKey} alt="Shop front photo" className="size-16" />
-                <FileField
-                  label="Shop front photo"
-                  required={complete}
-                  purpose="DIST_SHOP_PHOTO"
-                  accept={PHOTO}
-                  value={f.shopPhotoKey}
-                  onChange={(k) => set('shopPhotoKey', k)}
-                  onUploading={busyUpload}
-                />
-              </div>
+              <FileField
+                label="Shop front photo"
+                required={complete}
+                purpose="DIST_SHOP_PHOTO"
+                accept={PHOTO}
+                value={f.shopPhotoKey}
+                onChange={(k) => set('shopPhotoKey', k)}
+                onUploading={busyUpload}
+              />
               <div>
                 <p className="text-sm font-medium text-slate-700">
                   Additional photos <span className="font-normal text-slate-500">(up to {MAX_PHOTOS})</span>

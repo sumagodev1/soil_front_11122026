@@ -247,6 +247,7 @@ export function RecognitionFormModal({ open, onClose, onSent }: RecognitionFormM
             />
             <div>
               <Select
+                searchable
                 label="Recognised officer"
                 required
                 placeholder={officers.loading ? 'Loading officers…' : 'Choose an active officer'}

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -16,6 +16,10 @@ interface Props {
   busy?: boolean;
   children: ReactNode;
 }
+
+/** True inside a Modal, so content can avoid opening a second dialog on top (e.g. DataTable's row details). */
+const InModal = createContext(false);
+export const useInModal = () => useContext(InModal);
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
@@ -89,28 +93,31 @@ export function Modal({ open, onClose, title, description, size = 'md', footer, 
           SIZES[size],
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
+        <div className="relative flex items-start justify-between gap-4 rounded-t-2xl bg-linear-to-r from-brand-300 via-brand-200 to-brand-100 px-5 pt-4 pb-[calc(1rem+3px)]">
           <div>
-            <h2 id={titleId} className="text-base font-semibold">
+            <h2 id={titleId} className="text-base font-semibold text-brand-900">
               {title}
             </h2>
             {description && (
-              <p id={descId} className="mt-0.5 text-sm text-slate-500">
+              <p id={descId} className="mt-0.5 text-sm text-slate-700">
                 {description}
               </p>
             )}
           </div>
+          <span className="brand-rule absolute inset-x-0 bottom-0 h-[3px]" aria-hidden />
           <button
             type="button"
             onClick={onClose}
             disabled={busy}
-            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-40"
+            className="rounded p-1 text-brand-900/80 hover:bg-white/50 hover:text-brand-900 focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:outline-none disabled:opacity-40"
             aria-label="Close"
           >
             <X className="size-5" />
           </button>
         </div>
-        <div className="overflow-y-auto px-5 py-4">{children}</div>
+        <div className="overflow-y-auto px-5 py-4">
+          <InModal.Provider value={true}>{children}</InModal.Provider>
+        </div>
         {footer && (
           <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3 sm:rounded-b-2xl">{footer}</div>
         )}

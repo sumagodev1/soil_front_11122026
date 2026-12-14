@@ -1,23 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
-import {
-  ArchiveRestore,
-  Ban,
-  CheckCircle2,
-  Download,
-  Eye,
-  GraduationCap,
-  Link2,
-  LogIn,
-  LogOut,
-  MapPin,
-  Pencil,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router';
+import { Download, Eye, GraduationCap, Link2, LogIn, LogOut, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
 import { errorMessage, toApiError } from '@/api/errors';
 import { farmerManagementApi, type FarmerDetail, type FarmerLanguage, type FarmerRecordInput } from '@/api/farmerManagement.api';
 import { filesApi, uploadFile } from '@/api/notifications.api';
+import type { CreateProfileFor } from '@/api/profileLinks.api';
 import { distributorsApi, farmersApi, officersApi, type Farmer } from '@/api/profiles.api';
 import { Alert } from '@/components/common/Alert';
 import { Badge } from '@/components/common/Badge';
@@ -25,7 +12,7 @@ import { Button } from '@/components/common/Button';
 import { Checkbox } from '@/components/common/Checkbox';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { DataTable, type Column } from '@/components/common/DataTable';
-import { LiveDeletedToggle, useLiveOrDeleted } from '@/components/common/LiveDeletedToggle';
+import { FileDropzone } from '@/components/common/FileDropzone';
 import { Modal } from '@/components/common/Modal';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Pagination } from '@/components/common/Pagination';
@@ -33,6 +20,7 @@ import { ResetFiltersButton } from '@/components/common/ResetFiltersButton';
 import { RowActions } from '@/components/common/RowActions';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Select } from '@/components/common/Select';
+import { StatusToggle } from '@/components/common/StatusToggle';
 import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
 import { useCan } from '@/features/access/useCan';
@@ -40,7 +28,6 @@ import { useAsync } from '@/hooks/useAsync';
 import { useListQuery } from '@/hooks/useListQuery';
 import { EducationModal } from '@/pages/content/ContentDialogs';
 import { cn } from '@/lib/cn';
-import { formatDateTime } from '@/lib/format';
 import { REQUIRED_MARK } from '@/lib/requiredMark';
 import {
   cleanMobile,
@@ -55,17 +42,7 @@ import {
 } from './ProfileParts';
 import { LocationFilter } from './LocationFilter';
 
-const FILTERS = [
-  'status',
-  'source',
-  'officerId',
-  'distributorId',
-  'locationId',
-  'isNew',
-  'registeredFrom',
-  'registeredTo',
-  'show',
-] as const;
+const FILTERS = ['status', 'source', 'officerId', 'distributorId', 'locationId', 'isNew', 'registeredFrom', 'registeredTo'] as const;
 
 const LANGUAGE_OPTIONS: { value: FarmerLanguage; label: string }[] = [
   { value: 'mr', label: 'Marathi' },
@@ -73,11 +50,21 @@ const LANGUAGE_OPTIONS: { value: FarmerLanguage; label: string }[] = [
   { value: 'en', label: 'English' },
 ];
 
-/** The list's URL state as API query: `show=deleted` becomes `deleted=true`. */
-function apiQuery(q: Record<string, string | number>) {
-  const { show, ...rest } = q;
-  return { ...rest, ...(show === 'deleted' ? { deleted: 'true' } : {}) };
-}
+/** Suspend: farmer status ACTIVE to SUSPENDED (with a reason). */
+const SUSPEND: StatusAction = {
+  label: 'Suspend',
+  change: { status: 'SUSPENDED' },
+  reason: true,
+  tone: 'danger',
+  message: 'The farmer stays on record with the same Farmer ID.',
+};
+/** Reactivate: farmer status SUSPENDED to ACTIVE. */
+const REACTIVATE: StatusAction = {
+  label: 'Reactivate',
+  change: { status: 'ACTIVE' },
+  tone: 'primary',
+  message: 'Mark the farmer active again.',
+};
 
 /** Today in India as YYYYMMDD, for the export file name. */
 const istStamp = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10).replace(/-/g, '');
@@ -99,10 +86,9 @@ function downloadCsv(text: string, name: string) {
 export function FarmersPage() {
   const { can } = useCan();
   const navigate = useNavigate();
-  const [view, setView] = useLiveOrDeleted(can('farmers:delete'));
-  const deletedView = view === 'deleted';
+  const location = useLocation();
   const list = useListQuery<Farmer>({
-    fetcher: (q, signal) => farmersApi.list(apiQuery(q), signal),
+    fetcher: (q, signal) => farmersApi.list(q, signal),
     defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
     defaultLimit: 20,
     filterKeys: FILTERS,
@@ -115,7 +101,7 @@ export function FarmersPage() {
   /** Bumped to remount (reset) the location filter when the filters are cleared. */
   const [locationKey, setLocationKey] = useState(0);
   const [exporting, setExporting] = useState(false);
-  const canOpen = can('farmers:view') && !deletedView;
+  const canOpen = can('farmers:view');
   const openRecord = (f: Farmer) => navigate(`/profiles/farmers/${f.id}`);
   const badRange =
     !!params.filters.registeredFrom && !!params.filters.registeredTo && params.filters.registeredFrom > params.filters.registeredTo;
@@ -126,7 +112,7 @@ export function FarmersPage() {
       const q: Record<string, string | number> = { sortBy: params.sortBy, sortOrder: params.sortOrder };
       if (params.search) q.search = params.search;
       for (const [k, v] of Object.entries(params.filters)) if (v) q[k] = v;
-      const text = await farmerManagementApi.exportCsv(apiQuery(q));
+      const text = await farmerManagementApi.exportCsv(q);
       downloadCsv(text, `farmers-${istStamp()}.csv`);
       toast.success('Export downloaded');
     } catch (err) {
@@ -146,8 +132,21 @@ export function FarmersPage() {
   const [linking, setLinking] = useState<Farmer | null>(null);
   const [acting, setActing] = useState<{ f: Farmer; action: StatusAction } | null>(null);
   const [deleting, setDeleting] = useState<Farmer | null>(null);
-  const [restoring, setRestoring] = useState<Farmer | null>(null);
   const [education, setEducation] = useState<Farmer | null>(null);
+  /** "Create farmer profile" from Access Control → Users: the login user the new farmer is created for. */
+  const [createFor, setCreateFor] = useState<CreateProfileFor | null>(null);
+
+  // Read the router state once: open the create form prefilled from that user, then clear the state so a refresh does not reopen it.
+  useEffect(() => {
+    const target = (location.state as { createFor?: CreateProfileFor } | null)?.createFor;
+    if (!target) return;
+    if (can('farmers:create')) {
+      setCreateFor(target);
+      setEditing('new');
+    }
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const columns = useMemo<Column<Farmer>[]>(() => {
     const cols: Column<Farmer>[] = [
@@ -191,73 +190,61 @@ export function FarmersPage() {
       },
       { key: 'user', header: 'Login user', cell: (f) => <LinkedUserCell user={f.user} /> },
     ];
-    if (deletedView) {
-      cols.push({
-        key: 'deletedAt',
-        header: 'Deleted',
-        cell: (f) => <span className="whitespace-nowrap text-slate-600">{formatDateTime(f.deletedAt)}</span>,
-      });
-    } else {
-      cols.push({
-        key: 'status',
-        header: 'Status',
-        cell: (f) => <ProfileStatusBadge status={f.status} reason={f.statusReason} loginEnabled={f.loginEnabled} />,
-      });
-    }
+    cols.push({
+      key: 'status',
+      header: 'Status',
+      // On = ACTIVE. Turning it off opens Suspend (with a reason), turning it on opens Reactivate; other statuses cannot be switched here.
+      cell: (f) => {
+        const on = f.status === 'ACTIVE';
+        const switchable = on || f.status === 'SUSPENDED';
+        return (
+          <StatusToggle
+            active={on}
+            entityLabel={f.name}
+            readOnly={!can('farmers:edit')}
+            disabled={!switchable}
+            disabledReason="Only an active or suspended farmer can be switched."
+            notify={false}
+            switchLabel={`${on ? 'Suspend' : 'Reactivate'} ${f.name}`}
+            stateText={<ProfileStatusBadge status={f.status} reason={f.statusReason} loginEnabled={f.loginEnabled} />}
+            onToggle={() => {
+              setActing({ f, action: on ? SUSPEND : REACTIVATE });
+              return Promise.resolve();
+            }}
+          />
+        );
+      },
+    });
     cols.push({
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
       className: 'w-12 text-right',
       cell: (f) => {
         const noEdit = !can('farmers:edit');
-        const act = (action: StatusAction) => () => setActing({ f, action });
         return (
           <RowActions
             label={`Actions for ${f.name}`}
-            actions={
-              deletedView
-                ? [{ label: 'Restore', icon: ArchiveRestore, hidden: !can('farmers:delete'), onClick: () => setRestoring(f) }]
-                : [
-                    { label: 'Open record', icon: Eye, hidden: !canOpen, onClick: () => openRecord(f) },
-                    { label: 'Edit', icon: Pencil, hidden: noEdit, onClick: () => setEditing(f) },
-                    { label: 'Education', icon: GraduationCap, hidden: !can('edu_farmer:view'), onClick: () => setEducation(f) },
-                    { label: f.user ? 'Change login user' : 'Link login user', icon: Link2, hidden: noEdit, onClick: () => setLinking(f) },
-                    {
-                      label: 'Suspend',
-                      icon: Ban,
-                      hidden: noEdit || f.status !== 'ACTIVE',
-                      onClick: act({
-                        label: 'Suspend',
-                        change: { status: 'SUSPENDED' },
-                        reason: true,
-                        tone: 'danger',
-                        message: 'The farmer stays on record with the same Farmer ID.',
-                      }),
-                    },
-                    {
-                      label: 'Reactivate',
-                      icon: CheckCircle2,
-                      hidden: noEdit || f.status !== 'SUSPENDED',
-                      onClick: act({
-                        label: 'Reactivate',
-                        change: { status: 'ACTIVE' },
-                        tone: 'primary',
-                        message: 'Mark the farmer active again.',
-                      }),
-                    },
-                    {
+            actions={[
+              { label: 'Open record', icon: Eye, hidden: !canOpen, onClick: () => openRecord(f) },
+              { label: 'Edit', icon: Pencil, hidden: noEdit, onClick: () => setEditing(f) },
+              { label: 'Education', icon: GraduationCap, hidden: !can('edu_farmer:view'), onClick: () => setEducation(f) },
+              { label: f.user ? 'Change login user' : 'Link login user', icon: Link2, hidden: noEdit, onClick: () => setLinking(f) },
+              {
+                label: f.loginEnabled ? 'Turn login off' : 'Turn login on',
+                icon: f.loginEnabled ? LogOut : LogIn,
+                hidden: noEdit,
+                onClick: () =>
+                  setActing({
+                    f,
+                    action: {
                       label: f.loginEnabled ? 'Turn login off' : 'Turn login on',
-                      icon: f.loginEnabled ? LogOut : LogIn,
-                      hidden: noEdit,
-                      onClick: act({
-                        label: f.loginEnabled ? 'Turn login off' : 'Turn login on',
-                        change: { loginEnabled: !f.loginEnabled },
-                        message: 'Records whether this farmer may sign in to the app.',
-                      }),
+                      change: { loginEnabled: !f.loginEnabled },
+                      message: 'Records whether this farmer may sign in to the app.',
                     },
-                    { label: 'Delete', icon: Trash2, danger: true, hidden: !can('farmers:delete'), onClick: () => setDeleting(f) },
-                  ]
-            }
+                  }),
+              },
+              { label: 'Delete', icon: Trash2, danger: true, hidden: !can('farmers:delete'), onClick: () => setDeleting(f) },
+            ]}
           />
         );
       },
@@ -265,7 +252,7 @@ export function FarmersPage() {
     return cols;
     // openRecord only uses navigate.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [can, deletedView, canOpen, navigate]);
+  }, [can, canOpen, navigate]);
 
   return (
     <>
@@ -285,7 +272,7 @@ export function FarmersPage() {
                 <Download className="size-4" /> Export CSV
               </Button>
             )}
-            {!deletedView && can('farmers:create') && (
+            {can('farmers:create') && (
               <Button onClick={() => setEditing('new')}>
                 <Plus className="size-4" /> New farmer
               </Button>
@@ -300,15 +287,13 @@ export function FarmersPage() {
           onChange={(search) => setParams({ search })}
           placeholder="Search name, mobile or Farmer ID"
         />
-        {!deletedView && (
-          <Select
-            className="w-40"
-            placeholder="All statuses"
-            options={STATUS_FILTER.filter((s) => s.value === 'ACTIVE' || s.value === 'SUSPENDED')}
-            value={params.filters.status}
-            onChange={(e) => setParams({ filters: { status: e.target.value } })}
-          />
-        )}
+        <Select
+          className="w-40"
+          placeholder="All statuses"
+          options={STATUS_FILTER.filter((s) => s.value === 'ACTIVE' || s.value === 'SUSPENDED')}
+          value={params.filters.status}
+          onChange={(e) => setParams({ filters: { status: e.target.value } })}
+        />
         <Select
           className="w-44"
           placeholder="Manual and app"
@@ -320,6 +305,7 @@ export function FarmersPage() {
           onChange={(e) => setParams({ filters: { source: e.target.value } })}
         />
         <Select
+          searchable
           className="w-44"
           aria-label="Officer"
           placeholder="All officers"
@@ -338,6 +324,7 @@ export function FarmersPage() {
         />
         {canFilterDistributor && (
           <Select
+            searchable
             className="w-48"
             aria-label="Distributor"
             placeholder="All distributors"
@@ -385,17 +372,12 @@ export function FarmersPage() {
           </label>
         </div>
         <ResetFiltersButton
-          active={list.hasFilters(['show'])}
+          active={list.hasFilters()}
           onClick={() => {
-            list.clearFilters(['show']);
+            list.clearFilters();
             setLocationKey((k) => k + 1);
           }}
         />
-        {can('farmers:delete') && (
-          <div className="ml-auto">
-            <LiveDeletedToggle value={view} onChange={setView} liveLabel="Farmers" />
-          </div>
-        )}
       </div>
       {canFilterLocation && (
         <div className="mb-4">
@@ -416,8 +398,8 @@ export function FarmersPage() {
         sort={{ sortBy: params.sortBy, sortOrder: params.sortOrder }}
         onSortChange={(s) => setParams(s)}
         onRowClick={canOpen ? openRecord : undefined}
-        emptyTitle={deletedView ? 'No deleted farmers' : 'No farmers found'}
-        emptyText={list.hasFilters(['show']) || params.search ? 'Try a different search or filter.' : undefined}
+        emptyTitle="No farmers found"
+        emptyText={list.hasFilters() || params.search ? 'Try a different search or filter.' : undefined}
         footer={
           list.meta && (
             <Pagination meta={list.meta} onPageChange={(page) => setParams({ page })} onLimitChange={(limit) => setParams({ limit })} />
@@ -425,7 +407,15 @@ export function FarmersPage() {
         }
       />
 
-      <FarmerFormModal farmer={editing} onClose={() => setEditing(null)} onSaved={editing === 'new' ? showNewest : reload} />
+      <FarmerFormModal
+        farmer={editing}
+        createFor={editing === 'new' ? createFor : null}
+        onClose={() => {
+          setEditing(null);
+          setCreateFor(null);
+        }}
+        onSaved={editing === 'new' ? showNewest : reload}
+      />
       <EducationModal app="farmer" profile={education} onClose={() => setEducation(null)} />
       <LinkUserModal
         open={!!linking}
@@ -450,32 +440,13 @@ export function FarmersPage() {
         message={
           deleting && (
             <>
-              Delete farmer <strong>{deleting.name}</strong> ({deleting.code})? You can restore it from the Deleted list.
+              Delete farmer <strong>{deleting.name}</strong> ({deleting.code})?
             </>
           )
         }
         onConfirm={async () => {
           await farmersApi.remove(deleting!.id);
           toast.success(`Farmer ${deleting!.name} deleted`);
-          reload();
-        }}
-      />
-      <ConfirmDialog
-        open={!!restoring}
-        onClose={() => setRestoring(null)}
-        title="Restore farmer"
-        confirmLabel="Restore"
-        tone="primary"
-        message={
-          restoring && (
-            <>
-              Restore farmer <strong>{restoring.name}</strong>? It keeps its Farmer ID and comes back suspended.
-            </>
-          )
-        }
-        onConfirm={async () => {
-          await farmersApi.restore(restoring!.id);
-          toast.success(`Farmer ${restoring!.name} restored (suspended)`);
           reload();
         }}
       />
@@ -507,7 +478,18 @@ const FIELD_KEY: Record<string, string> = {
   farmAddress: 'farmAddress',
 };
 
-function FarmerFormModal({ farmer, onClose, onSaved }: { farmer: Farmer | 'new' | null; onClose: () => void; onSaved: () => void }) {
+function FarmerFormModal({
+  farmer,
+  createFor = null,
+  onClose,
+  onSaved,
+}: {
+  farmer: Farmer | 'new' | null;
+  /** A new farmer for this login user: prefill from it and link it on create. */
+  createFor?: CreateProfileFor | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const { can } = useCan();
   const editing = farmer && farmer !== 'new' ? farmer : null;
   const open = !!farmer;
@@ -565,6 +547,12 @@ function FarmerFormModal({ farmer, onClose, onSaved }: { farmer: Farmer | 'new' 
   useEffect(() => {
     if (!farmer) return;
     fillMain(editing);
+    if (!editing && createFor) {
+      setFirstName(createFor.firstName);
+      setLastName(createFor.lastName ?? '');
+      const m = cleanMobile(createFor.mobile ?? '');
+      if (MOBILE_RE.test(m)) setMobile(m);
+    }
     resetOnLoad.current = false;
     setConflict(false);
     const r = recordState(null);
@@ -651,7 +639,13 @@ function FarmerFormModal({ farmer, onClose, onSaved }: { farmer: Farmer | 'new' 
           ...(seller !== (was?.distributorId ?? null) ? { distributorId: seller } : {}),
           ...(was ? { expectedUpdatedAt: was.updatedAt } : {}),
         });
-      } else await farmersApi.create({ ...main, officerId: officer, distributorId: seller });
+      } else
+        await farmersApi.create({
+          ...main,
+          officerId: officer,
+          distributorId: seller,
+          ...(createFor ? { userId: createFor.userId } : {}),
+        });
       toast.success(editing ? 'Farmer updated' : `Farmer ${main.firstName} added`);
       onSaved();
       onClose();
@@ -714,6 +708,11 @@ function FarmerFormModal({ farmer, onClose, onSaved }: { farmer: Farmer | 'new' 
       }
     >
       <form id="farmer-form" onSubmit={onSubmit} noValidate className="space-y-4">
+        {!editing && createFor && (
+          <Alert tone="info">
+            Login user <strong>{createFor.username}</strong> will be linked.
+          </Alert>
+        )}
         {error && (
           <Alert tone="error">
             {error}
@@ -785,6 +784,7 @@ function FarmerFormModal({ farmer, onClose, onSaved }: { farmer: Farmer | 'new' 
         </fieldset>
         <div className="grid gap-4 sm:grid-cols-2">
           <Select
+            searchable
             label="Distributor (optional)"
             placeholder="No distributor"
             options={sellers.map((d) => ({ value: d.id, label: `${d.businessName} (${d.tier.name})` }))}
@@ -792,6 +792,7 @@ function FarmerFormModal({ farmer, onClose, onSaved }: { farmer: Farmer | 'new' 
             onChange={(e) => setDistributorId(e.target.value)}
           />
           <Select
+            searchable
             label="SCT officer (optional)"
             placeholder="No officer"
             options={(officers.data ?? []).map((o) => ({ value: o.id, label: `${o.name}${o.designation ? ` (${o.designation})` : ''}` }))}
@@ -817,56 +818,39 @@ function FarmerFormModal({ farmer, onClose, onSaved }: { farmer: Farmer | 'new' 
         <fieldset className="space-y-4 border-t border-slate-200 pt-4" disabled={!recordReady}>
           <legend className="sr-only">Record details</legend>
           {editing && record.error && <Alert tone="warning">Could not load photo, WhatsApp, address and language: {record.error}</Alert>}
-          <div className="flex items-center gap-4">
-            <div className="size-16 shrink-0 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
-              {photoUrl && <img src={photoUrl} alt="Farmer photo" className="size-full object-cover" />}
-            </div>
-            <div>
-              <label className="text-sm font-medium text-slate-700" htmlFor="farmer-photo">
-                Photo (optional)
-              </label>
-              <input
-                id="farmer-photo"
-                type="file"
-                accept="image/jpeg,image/png"
-                className="mt-1 block text-sm"
-                disabled={uploading || !canUploadPhoto}
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  setUploading(true);
-                  try {
-                    setPhotoKey(await uploadFile('FARMER_PHOTO', file));
-                    setPhotoUrl(URL.createObjectURL(file));
-                    setErrors((x) => ({ ...x, photo: '' }));
-                  } catch (err) {
-                    setErrors((x) => ({ ...x, photo: toApiError(err).message }));
-                  } finally {
-                    setUploading(false);
-                  }
-                }}
-              />
-              <p className={`mt-1 text-xs ${errors.photo ? 'text-red-600' : 'text-slate-500'}`}>
-                {uploading
-                  ? 'Uploading…'
-                  : errors.photo ||
-                    (canUploadPhoto ? 'JPG or PNG, square works best.' : 'Uploading a photo needs the farmers:edit permission.')}
-              </p>
-              {photoKey && !uploading && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="mt-1"
-                  onClick={() => {
+          <FileDropzone
+            id="farmer-photo"
+            label="Photo (optional)"
+            accept="image/jpeg,image/png"
+            variant="image"
+            round
+            previewUrl={photoUrl}
+            busy={uploading}
+            disabled={!canUploadPhoto || !recordReady}
+            error={errors.photo || undefined}
+            hint={canUploadPhoto ? 'JPG or PNG, square works best.' : 'Uploading a photo needs the farmers:edit permission.'}
+            onRemove={
+              photoKey
+                ? () => {
                     setPhotoKey('');
                     setPhotoUrl(null);
-                  }}
-                >
-                  Remove photo
-                </Button>
-              )}
-            </div>
-          </div>
+                  }
+                : undefined
+            }
+            onFiles={async ([file]) => {
+              if (!file) return;
+              setUploading(true);
+              try {
+                setPhotoKey(await uploadFile('FARMER_PHOTO', file));
+                setPhotoUrl(URL.createObjectURL(file));
+                setErrors((x) => ({ ...x, photo: '' }));
+              } catch (err) {
+                setErrors((x) => ({ ...x, photo: toApiError(err).message }));
+              } finally {
+                setUploading(false);
+              }
+            }}
+          />
           <div className="grid gap-4 sm:grid-cols-2">
             <Select
               label="Mobile is on WhatsApp"

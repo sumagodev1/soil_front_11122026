@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ArchiveRestore, Building2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Building2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toApiError } from '@/api/errors';
 import {
   AREA_LEVEL_LABEL,
@@ -16,7 +16,6 @@ import { Button } from '@/components/common/Button';
 import { Checkbox } from '@/components/common/Checkbox';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { DataTable, type Column } from '@/components/common/DataTable';
-import { LiveDeletedToggle, useLiveOrDeleted } from '@/components/common/LiveDeletedToggle';
 import { Modal } from '@/components/common/Modal';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ResetFiltersButton } from '@/components/common/ResetFiltersButton';
@@ -29,7 +28,6 @@ import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
 import { useCan } from '@/features/access/useCan';
 import { useAsync } from '@/hooks/useAsync';
-import { formatDateTime } from '@/lib/format';
 
 /** The capability flags, in the order of the PRD review's tier capability matrix. */
 const CAPABILITIES = [
@@ -48,20 +46,14 @@ type CapabilityKey = (typeof CAPABILITIES)[number]['key'];
  */
 export function TiersPage() {
   const { can } = useCan();
-  const [view, setView] = useLiveOrDeleted(can('tiers:delete'));
-  const deletedView = view === 'deleted';
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
-  const tiers = useAsync(
-    () => tiersApi.list({ ...(search ? { search } : {}), ...(status ? { status } : {}), ...(deletedView ? { deleted: 'true' } : {}) }),
-    [search, status, deletedView],
-  );
+  const tiers = useAsync(() => tiersApi.list({ ...(search ? { search } : {}), ...(status ? { status } : {}) }), [search, status]);
   const all = useAsync(() => tiersApi.list(), []); // live tiers for the parent picker
   const rows = tiers.data ?? [];
 
   const [editing, setEditing] = useState<Tier | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Tier | null>(null);
-  const [restoring, setRestoring] = useState<Tier | null>(null);
   const reload = () => {
     tiers.reload();
     all.reload();
@@ -74,8 +66,8 @@ export function TiersPage() {
         key: 'name',
         header: 'Tier',
         cell: (t) => (
-          <div className="flex min-w-48 items-center gap-2" style={{ paddingLeft: deletedView ? 0 : `${t.depth * 1.25}rem` }}>
-            {!deletedView && t.depth > 0 && (
+          <div className="flex min-w-48 items-center gap-2" style={{ paddingLeft: `${t.depth * 1.25}rem` }}>
+            {t.depth > 0 && (
               <span className="text-slate-300" aria-hidden>
                 └
               </span>
@@ -124,26 +116,18 @@ export function TiersPage() {
         },
       },
     ];
-    if (deletedView) {
-      cols.push({
-        key: 'deletedAt',
-        header: 'Deleted',
-        cell: (t) => <span className="whitespace-nowrap text-slate-600">{formatDateTime(t.deletedAt)}</span>,
-      });
-    } else {
-      cols.push({
-        key: 'status',
-        header: 'Status',
-        cell: (t) => (
-          <StatusToggle
-            active={t.isActive}
-            entityLabel={`Tier ${t.name}`}
-            readOnly={!can('tiers:edit')}
-            onToggle={async (next) => replace(await tiersApi.setStatus(t.id, next))}
-          />
-        ),
-      });
-    }
+    cols.push({
+      key: 'status',
+      header: 'Status',
+      cell: (t) => (
+        <StatusToggle
+          active={t.isActive}
+          entityLabel={`Tier ${t.name}`}
+          readOnly={!can('tiers:edit')}
+          onToggle={async (next) => replace(await tiersApi.setStatus(t.id, next))}
+        />
+      ),
+    });
     cols.push({
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
@@ -151,28 +135,24 @@ export function TiersPage() {
       cell: (t) => (
         <RowActions
           label={`Actions for ${t.name}`}
-          actions={
-            deletedView
-              ? [{ label: 'Restore', icon: ArchiveRestore, hidden: !can('tiers:delete'), onClick: () => setRestoring(t) }]
-              : [
-                  { label: 'Edit', icon: Pencil, hidden: !can('tiers:edit'), onClick: () => setEditing(t) },
-                  {
-                    label: 'Delete',
-                    icon: Trash2,
-                    danger: true,
-                    hidden: !can('tiers:delete'),
-                    disabled: t.childCount > 0,
-                    hint: t.childCount > 0 ? `Has ${t.childCount} sub-tier(s)` : undefined,
-                    onClick: () => setDeleting(t),
-                  },
-                ]
-          }
+          actions={[
+            { label: 'Edit', icon: Pencil, hidden: !can('tiers:edit'), onClick: () => setEditing(t) },
+            {
+              label: 'Delete',
+              icon: Trash2,
+              danger: true,
+              hidden: !can('tiers:delete'),
+              disabled: t.childCount > 0,
+              hint: t.childCount > 0 ? `Has ${t.childCount} sub-tier(s)` : undefined,
+              onClick: () => setDeleting(t),
+            },
+          ]}
         />
       ),
     });
     return cols;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [can, deletedView]);
+  }, [can]);
 
   return (
     <>
@@ -180,7 +160,6 @@ export function TiersPage() {
         title="Distributor Tiers"
         description="The Distributor hierarchy and what each tier can do. A tier with no parent orders from the SCT Main Company."
         actions={
-          !deletedView &&
           can('tiers:create') && (
             <Button onClick={() => setEditing('new')}>
               <Plus className="size-4" /> New tier
@@ -190,18 +169,16 @@ export function TiersPage() {
       />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <SearchInput className="w-full sm:w-72" value={search} onChange={setSearch} placeholder="Search code or name" />
-        {!deletedView && (
-          <Select
-            className="w-40"
-            placeholder="All statuses"
-            options={[
-              { value: 'active', label: 'Active' },
-              { value: 'inactive', label: 'Inactive' },
-            ]}
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          />
-        )}
+        <Select
+          className="w-40"
+          placeholder="All statuses"
+          options={[
+            { value: 'active', label: 'Active' },
+            { value: 'inactive', label: 'Inactive' },
+          ]}
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+        />
         <ResetFiltersButton
           active={!!search || !!status}
           onClick={() => {
@@ -209,11 +186,6 @@ export function TiersPage() {
             setStatus('');
           }}
         />
-        {can('tiers:delete') && (
-          <div className="ml-auto">
-            <LiveDeletedToggle value={view} onChange={setView} liveLabel="Tiers" />
-          </div>
-        )}
       </div>
       <DataTable
         columns={columns}
@@ -222,7 +194,7 @@ export function TiersPage() {
         loading={tiers.loading && !tiers.data}
         error={tiers.error}
         onRetry={tiers.reload}
-        emptyTitle={deletedView ? 'No deleted tiers' : 'No tiers found'}
+        emptyTitle="No tiers found"
         emptyText={search || status ? 'Try a different search or filter.' : undefined}
       />
 
@@ -235,32 +207,13 @@ export function TiersPage() {
         message={
           deleting && (
             <>
-              Delete the tier <strong>{deleting.name}</strong> ({deleting.code})? You can restore it from the Deleted list.
+              Delete the tier <strong>{deleting.name}</strong> ({deleting.code})?
             </>
           )
         }
         onConfirm={async () => {
           await tiersApi.remove(deleting!.id);
           toast.success(`Tier ${deleting!.name} deleted`);
-          reload();
-        }}
-      />
-      <ConfirmDialog
-        open={!!restoring}
-        onClose={() => setRestoring(null)}
-        title="Restore tier"
-        confirmLabel="Restore"
-        tone="primary"
-        message={
-          restoring && (
-            <>
-              Restore the tier <strong>{restoring.name}</strong>? It comes back inactive.
-            </>
-          )
-        }
-        onConfirm={async () => {
-          await tiersApi.restore(restoring!.id);
-          toast.success(`Tier ${restoring!.name} restored (inactive)`);
           reload();
         }}
       />
@@ -399,6 +352,7 @@ function TierFormModal({
             maxLength={60}
           />
           <Select
+            searchable
             label="Parent tier"
             options={[
               { value: '', label: 'None: orders from the SCT Main Company' },

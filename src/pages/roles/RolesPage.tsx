@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { ArchiveRestore, KeyRound, Pencil, Plus, Trash2 } from 'lucide-react';
+import { KeyRound, Pencil, Plus, Trash2 } from 'lucide-react';
 import { rolesApi, type Role } from '@/api/roles.api';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
@@ -12,15 +12,14 @@ import { ResetFiltersButton } from '@/components/common/ResetFiltersButton';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Select } from '@/components/common/Select';
 import { StatusToggle } from '@/components/common/StatusToggle';
-import { Tabs } from '@/components/common/Tabs';
 import { PermissionGuard } from '@/components/access/PermissionGuard';
 import { useCan } from '@/features/access/useCan';
 import { useListQuery } from '@/hooks/useListQuery';
-import { formatDate, formatDateTime } from '@/lib/format';
+import { formatDate } from '@/lib/format';
 import { useRoleDialogs } from './useRoleDialogs';
 import { useRoleRules, type RoleAction } from './useRoleRules';
 
-const FILTERS = ['status', 'deleted'] as const;
+const FILTERS = ['status'] as const;
 
 export function RolesPage() {
   const { can } = useCan();
@@ -33,7 +32,6 @@ export function RolesPage() {
     filterKeys: FILTERS,
   });
   const { params, setParams, updateRow, reload } = list;
-  const deletedView = params.filters.deleted === 'true';
 
   const dialogs = useRoleDialogs({
     onSaved: useCallback(
@@ -63,7 +61,7 @@ export function RolesPage() {
         cell: (r) => (
           <div className="min-w-48">
             <div className="flex items-center gap-2">
-              {can('roles:view') && !deletedView ? (
+              {can('roles:view') ? (
                 <Link to={`/roles/${r.id}`} className="font-medium text-slate-900 hover:text-brand-700">
                   {r.name}
                 </Link>
@@ -90,28 +88,20 @@ export function RolesPage() {
         cell: (r) => (r.code === 'SUPER_ADMIN' ? <Badge tone="brand">All</Badge> : r.permissionCount),
       },
     ];
-    if (deletedView) {
-      cols.push({
-        key: 'deletedAt',
-        header: 'Deleted',
-        cell: (r) => <span className="whitespace-nowrap text-slate-600">{formatDateTime(r.deletedAt)}</span>,
-      });
-    } else {
-      cols.push({
-        key: 'status',
-        header: 'Status',
-        cell: (r) => (
-          <StatusToggle
-            active={r.isActive}
-            entityLabel={`Role ${r.name}`}
-            readOnly={!can('roles:edit')}
-            disabled={!allowed(r, 'status').allowed}
-            disabledReason={allowed(r, 'status').reason}
-            onToggle={async (next) => updateRow((x) => x.id === r.id, await rolesApi.setStatus(r.id, next))}
-          />
-        ),
-      });
-    }
+    cols.push({
+      key: 'status',
+      header: 'Status',
+      cell: (r) => (
+        <StatusToggle
+          active={r.isActive}
+          entityLabel={`Role ${r.name}`}
+          readOnly={!can('roles:edit')}
+          disabled={!allowed(r, 'status').allowed}
+          disabledReason={allowed(r, 'status').reason}
+          onToggle={async (next) => updateRow((x) => x.id === r.id, await rolesApi.setStatus(r.id, next))}
+        />
+      ),
+    });
     cols.push({
       key: 'createdAt',
       header: 'Created',
@@ -122,48 +112,35 @@ export function RolesPage() {
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
       className: 'w-12 text-right',
-      cell: (r) =>
-        deletedView ? (
-          <RowActions
-            label={`Actions for ${r.name}`}
-            actions={[
-              {
-                label: 'Restore',
-                icon: ArchiveRestore,
-                ...item(r, 'restore', 'roles:delete'),
-                onClick: () => openDialog({ kind: 'restore', role: r }),
-              },
-            ]}
-          />
-        ) : (
-          <RowActions
-            label={`Actions for ${r.name}`}
-            actions={[
-              {
-                label: allowed(r, 'permissions').allowed ? 'Edit permissions' : 'View permissions',
-                icon: KeyRound,
-                hidden: !can('roles:view'),
-                onClick: () => navigate(`/permissions?roleId=${r.id}`),
-              },
-              {
-                label: 'Edit details',
-                icon: Pencil,
-                ...item(r, 'edit', 'roles:edit'),
-                onClick: () => openDialog({ kind: 'edit', role: r }),
-              },
-              {
-                label: 'Delete',
-                icon: Trash2,
-                danger: true,
-                ...item(r, 'delete', 'roles:delete'),
-                onClick: () => openDialog({ kind: 'delete', role: r }),
-              },
-            ]}
-          />
-        ),
+      cell: (r) => (
+        <RowActions
+          label={`Actions for ${r.name}`}
+          actions={[
+            {
+              label: allowed(r, 'permissions').allowed ? 'Edit permissions' : 'View permissions',
+              icon: KeyRound,
+              hidden: !can('roles:view'),
+              onClick: () => navigate(`/permissions?roleId=${r.id}`),
+            },
+            {
+              label: 'Edit details',
+              icon: Pencil,
+              ...item(r, 'edit', 'roles:edit'),
+              onClick: () => openDialog({ kind: 'edit', role: r }),
+            },
+            {
+              label: 'Delete',
+              icon: Trash2,
+              danger: true,
+              ...item(r, 'delete', 'roles:delete'),
+              onClick: () => openDialog({ kind: 'delete', role: r }),
+            },
+          ]}
+        />
+      ),
     });
     return cols;
-  }, [rules, can, deletedView, navigate, openDialog, updateRow]);
+  }, [rules, can, navigate, openDialog, updateRow]);
 
   return (
     <>
@@ -179,15 +156,6 @@ export function RolesPage() {
         }
       />
 
-      <Tabs
-        value={deletedView ? 'deleted' : 'active'}
-        onChange={(v) => setParams({ filters: { deleted: v === 'deleted' ? 'true' : '', status: '' } })}
-        items={[
-          { value: 'active', label: 'Roles' },
-          { value: 'deleted', label: 'Deleted', hidden: !can('roles:delete') },
-        ]}
-      />
-
       <div className="mb-4 flex flex-wrap gap-3">
         <SearchInput
           className="w-full sm:w-72"
@@ -195,18 +163,16 @@ export function RolesPage() {
           onChange={(search) => setParams({ search })}
           placeholder="Search name, code or description"
         />
-        {!deletedView && (
-          <Select
-            className="w-40"
-            placeholder="All statuses"
-            options={[
-              { value: 'active', label: 'Active' },
-              { value: 'inactive', label: 'Inactive' },
-            ]}
-            value={params.filters.status}
-            onChange={(e) => setParams({ filters: { status: e.target.value } })}
-          />
-        )}
+        <Select
+          className="w-40"
+          placeholder="All statuses"
+          options={[
+            { value: 'active', label: 'Active' },
+            { value: 'inactive', label: 'Inactive' },
+          ]}
+          value={params.filters.status}
+          onChange={(e) => setParams({ filters: { status: e.target.value } })}
+        />
         <ResetFiltersButton active={list.hasFilters()} onClick={() => list.clearFilters()} />
       </div>
 
@@ -219,7 +185,7 @@ export function RolesPage() {
         onRetry={reload}
         sort={{ sortBy: params.sortBy, sortOrder: params.sortOrder }}
         onSortChange={(s) => setParams(s)}
-        emptyTitle={deletedView ? 'No deleted roles' : 'No roles found'}
+        emptyTitle="No roles found"
         emptyText={params.search || params.filters.status ? 'Try a different search or filter.' : undefined}
         footer={
           list.meta && (

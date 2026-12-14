@@ -73,6 +73,7 @@ export function ResetPasswordPage() {
         )}
         <TextField
           label="New password"
+          required
           type="password"
           autoComplete="new-password"
           autoFocus
@@ -83,6 +84,7 @@ export function ResetPasswordPage() {
         <PasswordRules value={password} />
         <TextField
           label="Confirm new password"
+          required
           type="password"
           autoComplete="new-password"
           value={confirm}

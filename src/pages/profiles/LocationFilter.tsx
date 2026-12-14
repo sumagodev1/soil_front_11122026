@@ -59,6 +59,7 @@ export function LocationFilter({ active, onChange }: { active: boolean; onChange
         const levels = [...new Set(s.options.map((o) => LEVEL_LABEL[o.level]))].join(' / ') || 'Location';
         return (
           <Select
+            searchable
             key={i}
             className="w-44"
             aria-label={levels}

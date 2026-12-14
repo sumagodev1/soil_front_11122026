@@ -138,6 +138,7 @@ export function ChangeParentModal({
               payments do not change.
             </p>
             <Select
+              searchable
               label="New parent distributor"
               required
               placeholder={parents.loading ? 'Loading…' : parents.data?.length ? 'Choose the new parent' : 'No eligible parent'}
@@ -164,6 +165,7 @@ export function ChangeParentModal({
                 </legend>
                 {preview.subordinates.map((s) => (
                   <Select
+                    searchable
                     key={s.id}
                     label={`${s.businessName} (${s.code}, ${s.tier.name})`}
                     required

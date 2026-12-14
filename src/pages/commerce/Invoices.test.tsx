@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ApiError } from '@/api/errors';
 import type { AdminInvoice, AdminInvoiceDetail, InvoiceDocument } from '@/api/commerce.api';
 import type { Tier } from '@/api/tiers.api';
+import { chooseValue, optionLabels } from '@/test/select';
 
 const meta = { page: 1, limit: 20, total: 1, totalPages: 1 };
 const buyer = {
@@ -277,8 +278,8 @@ describe('<InvoicesPage>', () => {
     expect(lastQuery()).toMatchObject({ paymentMode: 'CARD' });
     await user.selectOptions(screen.getByRole('combobox', { name: 'State' }), 'CANCELLED');
     expect(lastQuery()).toMatchObject({ paymentMode: 'CARD', state: 'CANCELLED' });
-    await waitFor(() => expect(screen.getByRole('option', { name: 'Jr. FSC' })).toBeInTheDocument());
-    await user.selectOptions(screen.getByRole('combobox', { name: "Buyer's tier" }), 't2');
+    await waitFor(() => expect(optionLabels(screen.getByRole('combobox', { name: "Buyer's tier" }))).toContain('Jr. FSC'));
+    chooseValue(screen.getByRole('combobox', { name: "Buyer's tier" }), 't2');
     expect(lastQuery()).toMatchObject({ tierId: 't2' });
     await user.selectOptions(screen.getByRole('combobox', { name: 'Supplier' }), 'COMPANY');
     expect(lastQuery()).toMatchObject({ supplierType: 'COMPANY' });

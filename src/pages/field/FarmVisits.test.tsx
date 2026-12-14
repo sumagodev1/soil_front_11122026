@@ -13,6 +13,7 @@ import type {
   FarmVisitDetail,
 } from '@/api/visits.api';
 import { addDays, todayIst } from '@/pages/profiles/farmer/farmerParts';
+import { chooseValue } from '@/test/select';
 
 const meta = { page: 1, limit: 20, total: 2, totalPages: 1 };
 const dist = (id: string, businessName: string, code: string, tier: string): TaskDistributorRef => ({
@@ -265,7 +266,7 @@ describe('<FarmVisitsPage> Farm Visits tab', () => {
     expect(last(visits.list)).toMatchObject({ purposeId: 'p1' });
     await user.selectOptions(screen.getByLabelText('Location flag'), 'LOCATION_MISMATCH');
     expect(last(visits.list)).toMatchObject({ purposeId: 'p1', locationFlag: 'LOCATION_MISMATCH' });
-    await user.selectOptions(screen.getByLabelText('Role'), 't-FSC');
+    chooseValue(screen.getByLabelText('Role'), 't-FSC');
     expect(last(visits.list)).toMatchObject({ tierId: 't-FSC' });
     await user.type(screen.getByPlaceholderText(/Search farmer, Farmer ID/), 'Ganesh');
     await waitFor(() => expect(last(visits.list)).toMatchObject({ search: 'Ganesh' }));

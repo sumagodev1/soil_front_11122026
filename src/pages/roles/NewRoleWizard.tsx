@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Check, Copy, Eye, FilePlus2, PencilLine, ShieldCheck } from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Check } from 'lucide-react';
 import { toApiError } from '@/api/errors';
 import { rolesApi, type PermissionMatrix, type Role, type RoleSidebarItem } from '@/api/roles.api';
 import { grantsFromMatrix, type Grants } from '@/components/access/PermissionMatrix';
@@ -14,17 +14,13 @@ import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
 import { SUPER_ADMIN_ROLE } from '@/features/access/useActor';
 import { useCan } from '@/features/access/useCan';
-import { cn } from '@/lib/cn';
 import { hasErrors, orNull, ROLE_CODE_RE } from '@/lib/validators';
 import { MenuPermissionTable } from './MenuPermissionTable';
-import { copyableGrants, defaultMenus, ROLE_TEMPLATES, templateGrants, type RoleTemplate } from './roleTemplates';
+import { copyableGrants, defaultMenus, ROLE_TEMPLATES, templateGrants } from './roleTemplates';
 import { assignedIds, followPermissions, heldKeys, tickableIds, withHeldKeys } from './sidebarTree';
 
-type Start = RoleTemplate['id'] | 'copy';
 type Fields = { name: string; code: string; description: string; isActive: boolean };
 type Errors = Partial<Record<'name' | 'code' | 'description' | 'copy', string>>;
-
-const START_ICONS = { blank: FilePlus2, viewer: Eye, editor: PencilLine, manager: ShieldCheck } as const;
 
 /** "Content Editor" -> "CONTENT_EDITOR" */
 const toCode = (name: string) =>
@@ -38,7 +34,7 @@ const toCode = (name: string) =>
 
 /**
  * New role in two steps:
- *  1. Details, and where to start from: blank, a template (Viewer / Editor / Manager) or a copy of a role.
+ *  1. Details; optionally copy the access of an existing role (otherwise the role starts with no access).
  *  2. Access, menu by menu: View / Add / Edit / Delete… per menu item, and which items its sidebar shows.
  * The role is created once, with its permissions and sidebar, so it is never half set up.
  * Without permissions:list there is no step 2: the role is created empty and set up later.
@@ -56,7 +52,7 @@ export function NewRoleWizard({ open, onClose, onCreated }: { open: boolean; onC
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const [start, setStart] = useState<Start>('viewer');
+  /** Role whose access is copied, '' = start with no access and tick exactly what the role needs. */
   const [copyFrom, setCopyFrom] = useState('');
   const [applied, setApplied] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -76,7 +72,6 @@ export function NewRoleWizard({ open, onClose, onCreated }: { open: boolean; onC
     setCodeTouched(false);
     setErrors({});
     setFormError(null);
-    setStart(canSetAccess ? 'viewer' : 'blank');
     setCopyFrom('');
     setApplied(null);
     setNote(null);
@@ -100,7 +95,7 @@ export function NewRoleWizard({ open, onClose, onCreated }: { open: boolean; onC
 
   const liveItems = (g: Grants) => (base ? withHeldKeys(base.items, heldKeys(base.matrix, g)) : []);
   const items = useMemo(() => (base ? withHeldKeys(base.items, heldKeys(base.matrix, grants)) : []), [base, grants]);
-  const startKey = start === 'copy' ? `copy:${copyFrom}` : start;
+  const startKey = copyFrom ? `copy:${copyFrom}` : 'blank';
 
   function validateDetails(): boolean {
     const next: Errors = {};
@@ -109,7 +104,6 @@ export function NewRoleWizard({ open, onClose, onCreated }: { open: boolean; onC
     if (form.code.length < 2) next.code = 'Code must be at least 2 characters';
     else if (!ROLE_CODE_RE.test(form.code)) next.code = 'A–Z, 0–9 and _ only, starting with a letter';
     if (form.description.length > 500) next.description = 'At most 500 characters';
-    if (start === 'copy' && !copyFrom) next.copy = 'Choose the role to copy';
     setErrors(next);
     return !hasErrors(next);
   }
@@ -118,7 +112,7 @@ export function NewRoleWizard({ open, onClose, onCreated }: { open: boolean; onC
   async function applyStart() {
     if (!base || applied === startKey) return;
     setNote(null);
-    if (start === 'copy') {
+    if (copyFrom) {
       const [m, s] = await Promise.all([rolesApi.matrix(copyFrom), rolesApi.menus(copyFrom)]);
       const { grants: g, dropped } = copyableGrants(grantsFromMatrix(m), base.matrix, maxGrantable);
       const tickable = new Set(tickableIds(base.items));
@@ -127,7 +121,7 @@ export function NewRoleWizard({ open, onClose, onCreated }: { open: boolean; onC
       const source = roles.find((r) => r.id === copyFrom)?.name ?? 'the role';
       if (dropped) setNote(`${dropped} permission(s) of ${source} were left out because you do not hold them.`);
     } else {
-      const template = ROLE_TEMPLATES.find((t) => t.id === start)!;
+      const template = ROLE_TEMPLATES.find((t) => t.id === 'blank')!;
       const g = templateGrants(template, base.items, base.matrix, maxGrantable);
       setGrants(g);
       setMenusOn(defaultMenus(base.items, base.matrix, g));
@@ -188,9 +182,7 @@ export function NewRoleWizard({ open, onClose, onCreated }: { open: boolean; onC
       busy={saving}
       size={step === 2 ? '2xl' : 'lg'}
       title="New role"
-      description={
-        canSetAccess ? (step === 1 ? 'Step 1 of 2 · Details and starting point' : 'Step 2 of 2 · Access, menu by menu') : undefined
-      }
+      description={canSetAccess ? (step === 1 ? 'Step 1 of 2 · Details' : 'Step 2 of 2 · Access, menu by menu') : undefined}
       footer={
         <>
           {step === 2 && (
@@ -224,6 +216,7 @@ export function NewRoleWizard({ open, onClose, onCreated }: { open: boolean; onC
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
               label="Name"
+              required
               value={form.name}
               maxLength={100}
               error={errors.name}
@@ -235,6 +228,7 @@ export function NewRoleWizard({ open, onClose, onCreated }: { open: boolean; onC
             />
             <TextField
               label="Code"
+              required
               value={form.code}
               maxLength={50}
               error={errors.code}
@@ -263,50 +257,35 @@ export function NewRoleWizard({ open, onClose, onCreated }: { open: boolean; onC
           />
 
           {canSetAccess ? (
-            <fieldset>
-              <legend className="mb-2 text-sm font-medium text-slate-700">Start from</legend>
+            <div>
               {loadError && (
                 <div className="mb-3">
                   <Alert tone="error">{loadError}</Alert>
                 </div>
               )}
-              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Start from">
-                {ROLE_TEMPLATES.map((t) => (
-                  <StartCard key={t.id} selected={start === t.id} onSelect={() => setStart(t.id)} icon={START_ICONS[t.id]} title={t.label}>
-                    {t.description}
-                  </StartCard>
-                ))}
-                {canCopy && (
-                  <StartCard
-                    selected={start === 'copy'}
-                    onSelect={() => setStart('copy')}
-                    icon={Copy}
-                    title="Copy a role"
-                    className="sm:col-span-2"
-                  >
-                    <span className="block">Same permissions and sidebar as an existing role.</span>
-                    {start === 'copy' && (
-                      <Select
-                        className="mt-2"
-                        aria-label="Role to copy"
-                        placeholder="Choose a role"
-                        options={roles.map((r) => ({ value: r.id, label: `${r.name}${r.isActive ? '' : ' (inactive)'}` }))}
-                        value={copyFrom}
-                        error={errors.copy}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => setCopyFrom(e.target.value)}
-                      />
-                    )}
-                  </StartCard>
-                )}
-              </div>
+              {canCopy && (
+                <Select
+                  searchable
+                  label="Copy access from (optional)"
+                  placeholder="None – start with no access"
+                  options={roles.map((r) => ({ value: r.id, label: `${r.name}${r.isActive ? '' : ' (inactive)'}` }))}
+                  value={copyFrom}
+                  error={errors.copy}
+                  disabled={!base}
+                  onChange={(e) => setCopyFrom(e.target.value)}
+                />
+              )}
               {!base && !loadError && (
                 <div className="mt-3">
                   <Spinner />
                 </div>
               )}
-              <p className="mt-2 text-xs text-slate-500">You can change every tick in the next step.</p>
-            </fieldset>
+              <p className="mt-2 text-xs text-slate-500">
+                {copyFrom
+                  ? 'The new role gets the same permissions and sidebar as that role. You can change every tick in the next step.'
+                  : 'The role starts with no access. Tick exactly what it needs in the next step.'}
+              </p>
+            </div>
           ) : (
             <Alert tone="info">
               The role starts with no permissions. Set its access afterwards on the Permissions page (needs permissions:list).
@@ -323,7 +302,7 @@ export function NewRoleWizard({ open, onClose, onCreated }: { open: boolean; onC
               <span>{grants.size} permission(s)</span>
               <span>{grantedMenus} menu item(s) in the sidebar</span>
               <button type="button" className="ml-auto text-xs font-medium text-brand-700 hover:underline" onClick={() => setStep(1)}>
-                Change starting point
+                Back to details
               </button>
             </div>
             {note && <Alert tone="warning">{note}</Alert>}
@@ -356,54 +335,5 @@ export function NewRoleWizard({ open, onClose, onCreated }: { open: boolean; onC
         )
       )}
     </Modal>
-  );
-}
-
-function StartCard({
-  selected,
-  onSelect,
-  icon: Icon,
-  title,
-  children,
-  className,
-}: {
-  selected: boolean;
-  onSelect: () => void;
-  icon: typeof Eye;
-  title: string;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      role="radio"
-      aria-checked={selected}
-      tabIndex={0}
-      onClick={onSelect}
-      onKeyDown={(e) => {
-        if (e.key === ' ' || e.key === 'Enter') {
-          e.preventDefault();
-          onSelect();
-        }
-      }}
-      className={cn(
-        'flex cursor-pointer gap-3 rounded-xl p-3 text-left ring-1 transition outline-none focus-visible:ring-2 focus-visible:ring-brand-400',
-        selected ? 'bg-brand-50 ring-brand-400' : 'bg-white ring-slate-200 hover:ring-slate-300',
-        className,
-      )}
-    >
-      <span
-        className={cn(
-          'flex size-9 shrink-0 items-center justify-center rounded-lg',
-          selected ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600',
-        )}
-      >
-        <Icon className="size-4.5" aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1 text-sm">
-        <span className="block font-semibold text-slate-900">{title}</span>
-        <span className="block text-slate-500">{children}</span>
-      </span>
-    </div>
   );
 }

@@ -1,11 +1,11 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, History, MapPin, Phone, Smartphone, UserRound, Users } from 'lucide-react';
 import { farmerManagementApi, type AssignmentChange, type FarmerDetail } from '@/api/farmerManagement.api';
 import { Alert } from '@/components/common/Alert';
 import { Badge } from '@/components/common/Badge';
 import { Spinner } from '@/components/common/Spinner';
 import { useAsync } from '@/hooks/useAsync';
 import { formatDateTime } from '@/lib/format';
-import { ageOn, Field, Fields, ImageThumb, Section } from '../BusinessProfileParts';
+import { ageOn, Field, Fields, Section } from '../BusinessProfileParts';
 import { LinkedUserCell, ProfileStatusBadge } from '../ProfileParts';
 import { formatDay, LANGUAGE_LABEL, SOURCE_LABEL } from './farmerParts';
 
@@ -22,52 +22,59 @@ export function FarmerProfileTab({
   const dob = f.dateOfBirth?.slice(0, 10) ?? null;
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Section title="Profile">
-        <div className="mb-3">
-          <ImageThumb fileKey={f.photoKey} alt="Farmer photo" className="size-20 rounded-full" />
-        </div>
-        <Fields>
-          <Field label="Name">{f.name}</Field>
-          <Field label="Farmer ID">
-            <span className="font-mono">{f.code}</span>
-          </Field>
-          <Field label="Date of birth">{dob && `${formatDay(dob)} (${ageOn(dob)} years)`}</Field>
-          <Field label="Mobile">
-            <span className="tabular-nums">{f.mobile}</span>
-          </Field>
-          <Field label="WhatsApp">
-            {f.whatsappConfirmed === null
-              ? null
-              : f.whatsappConfirmed
-                ? `Yes${f.whatsappConfirmedAt ? `, confirmed ${formatDateTime(f.whatsappConfirmedAt)}` : ''}`
-                : 'No'}
-          </Field>
-          <Field label="Language">{f.language && LANGUAGE_LABEL[f.language]}</Field>
-          <Field label="Address">{f.address}</Field>
-          <Field label="Consent">{f.consentAt ? formatDateTime(f.consentAt) : 'Not recorded'}</Field>
-          <Field label="Status">
-            <ProfileStatusBadge status={f.status} reason={f.statusReason} loginEnabled={f.loginEnabled} />
-          </Field>
-          <Field label="Login user">
-            <LinkedUserCell user={f.user} />
-          </Field>
-          <Field label="Last login">{f.lastLoginAt ? formatDateTime(f.lastLoginAt) : 'Never'}</Field>
-          <Field label="Registered">{formatDateTime(f.createdAt)}</Field>
-          <Field label="Updated">{formatDateTime(f.updatedAt)}</Field>
-        </Fields>
-      </Section>
+      <div className="space-y-4">
+        <Section title="Personal details" icon={UserRound} description="Who the farmer is">
+          <Fields>
+            <Field label="Name">{f.name}</Field>
+            <Field label="Farmer ID">
+              <span className="font-mono">{f.code}</span>
+            </Field>
+            <Field label="Date of birth">{dob && `${formatDay(dob)} (${ageOn(dob)} years)`}</Field>
+            <Field label="Language">{f.language && LANGUAGE_LABEL[f.language]}</Field>
+          </Fields>
+        </Section>
+        <Section title="Contact" icon={Phone} description="How to reach the farmer">
+          <Fields>
+            <Field label="Mobile">
+              <span className="tabular-nums">{f.mobile}</span>
+            </Field>
+            <Field label="WhatsApp">
+              {f.whatsappConfirmed === null ? null : f.whatsappConfirmed ? (
+                <Badge tone="green">{`Yes${f.whatsappConfirmedAt ? `, confirmed ${formatDateTime(f.whatsappConfirmedAt)}` : ''}`}</Badge>
+              ) : (
+                'No'
+              )}
+            </Field>
+            <Field label="Address">{f.address}</Field>
+          </Fields>
+        </Section>
+      </div>
 
       <div className="space-y-4">
-        <Section title="Location">
+        <Section title="Location" icon={MapPin} description="Village the farmer belongs to">
           <Fields>
             <Field label="Village">{f.village.name}</Field>
             <Field label="Area">{f.villagePath}</Field>
           </Fields>
         </Section>
-        <Section title="Assigned to">
+        <Section title="Assigned to" icon={Users} description="Who looks after this farmer">
           <Fields>
             <Field label="Officer">{f.officer && `${f.officer.name} (${f.officer.code})`}</Field>
             <Field label="Distributor">{f.distributor && `${f.distributor.businessName} (${f.distributor.code})`}</Field>
+          </Fields>
+        </Section>
+        <Section title="App account" icon={Smartphone} description="Farmer App login and consent">
+          <Fields>
+            <Field label="Status">
+              <ProfileStatusBadge status={f.status} reason={f.statusReason} loginEnabled={f.loginEnabled} />
+            </Field>
+            <Field label="Login user">
+              <LinkedUserCell user={f.user} />
+            </Field>
+            <Field label="Last login">{f.lastLoginAt ? formatDateTime(f.lastLoginAt) : 'Never'}</Field>
+            <Field label="Consent">{f.consentAt ? formatDateTime(f.consentAt) : 'Not recorded'}</Field>
+            <Field label="Registered">{formatDateTime(f.createdAt)}</Field>
+            <Field label="Updated">{formatDateTime(f.updatedAt)}</Field>
           </Fields>
         </Section>
       </div>
@@ -82,7 +89,7 @@ const party = (p: AssignmentChange['from']) => (p ? `${p.name} (${p.code})` : 'N
 function AssignmentHistory({ farmerId, version }: { farmerId: string; version: number }) {
   const history = useAsync(() => farmerManagementApi.assignments(farmerId), [farmerId, version]);
   return (
-    <Section title="Assignment history" className="lg:col-span-2">
+    <Section title="Assignment history" icon={History} description="Every Officer / Distributor change" className="lg:col-span-2">
       {history.error ? (
         <Alert tone="error">{history.error}</Alert>
       ) : history.loading && !history.data ? (

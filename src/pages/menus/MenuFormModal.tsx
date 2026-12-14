@@ -171,6 +171,7 @@ export function MenuFormModal({ target, onClose, tree, modules, permissions, rol
           {error && <Alert tone="error">{error}</Alert>}
           <TextField
             label="Title"
+            required
             value={title}
             maxLength={100}
             onChange={(e) => setTitle(e.target.value)}
@@ -204,6 +205,7 @@ export function MenuFormModal({ target, onClose, tree, modules, permissions, rol
           />
           <div className="grid gap-4 sm:grid-cols-2">
             <Select
+              searchable
               label="Parent"
               placeholder="None (top level)"
               options={parentOptions}
@@ -222,6 +224,7 @@ export function MenuFormModal({ target, onClose, tree, modules, permissions, rol
           </div>
           {modules ? (
             <Select
+              searchable
               label="Module"
               placeholder="None"
               options={treeOptions(modules, (m) => m.name)}

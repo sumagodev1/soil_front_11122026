@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ApiError } from '@/api/errors';
 import type { WeeklyReport, WeeklyReportDetail } from '@/api/officerOps.api';
+import { chooseValue, optionLabels } from '@/test/select';
 
 const meta = { page: 1, limit: 20, total: 2, totalPages: 1 };
 const officerRef = {
@@ -110,18 +111,16 @@ beforeEach(() => {
     { id: 'of2', code: 'OFF-000002', name: 'Vikas Shinde', status: 'DEACTIVATED' },
   ]);
   exportFn.mockReset().mockResolvedValue(undefined);
-  get
-    .mockReset()
-    .mockImplementation(async (id: string) =>
-      id === 'r2'
-        ? {
-            ...detail,
-            ...reviewed,
-            coveredDistributors: [],
-            review: { remarks: 'Looks good.', by: person, at: '2026-12-08T05:00:00.000Z' },
-          }
-        : detail,
-    );
+  get.mockReset().mockImplementation(async (id: string) =>
+    id === 'r2'
+      ? {
+          ...detail,
+          ...reviewed,
+          coveredDistributors: [],
+          review: { remarks: 'Looks good.', by: person, at: '2026-12-08T05:00:00.000Z' },
+        }
+      : detail,
+  );
   files.mockReset().mockResolvedValue({
     files: detail.files.map((f) => ({ ...f, url: `https://files.test/${f.fileName}` })),
   });
@@ -169,9 +168,11 @@ describe('<WeeklyReportsPage>', () => {
     renderAt();
     await screen.findByText('Asha Patil', { selector: 'p' });
     await waitFor(() =>
-      expect(within(screen.getByLabelText('Officer')).getByRole('option', { name: /Vikas Shinde.*deactivated/ })).toBeInTheDocument(),
+      expect(optionLabels(screen.getByLabelText('Officer'))).toEqual(
+        expect.arrayContaining([expect.stringMatching(/Vikas Shinde.*deactivated/)]),
+      ),
     );
-    await user.selectOptions(screen.getByLabelText('Officer'), 'of2');
+    chooseValue(screen.getByLabelText('Officer'), 'of2');
     await user.click(within(screen.getByRole('group', { name: 'Status' })).getByRole('button', { name: 'Submitted' }));
     fireEvent.change(screen.getByLabelText(/Submitted from/), { target: { value: '2026-12-01' } });
     await waitFor(() => expect(lastQuery()).toMatchObject({ officerId: 'of2', status: 'SUBMITTED', from: '2026-12-01' }));

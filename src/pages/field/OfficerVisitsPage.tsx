@@ -314,6 +314,7 @@ function VisitsTab({
         />
         <OfficerSelect officers={officers} value={f.officerId} onChange={(officerId) => setFilter({ officerId })} />
         <RefSelect
+          searchable
           label="Position"
           placeholder="All positions"
           options={options?.designations}

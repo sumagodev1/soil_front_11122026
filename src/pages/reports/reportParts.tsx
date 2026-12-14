@@ -365,7 +365,9 @@ export function FilterField({
       if (value && !items.some((o) => o.value === value)) items.push({ value, label: 'Chosen value' });
       return wrap(
         <Select
+          searchable
           aria-labelledby={`report-filter-${def.key}`}
+          aria-label={def.label}
           placeholder={OPTION_PLACEHOLDER[def.kind] ?? 'All'}
           options={items}
           value={value}

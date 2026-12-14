@@ -203,6 +203,7 @@ export function AssignVisitModal({ open, officerId: presetOfficer, farmerId, enq
         {!hideOfficer && (
           <div>
             <Select
+              searchable
               label="Officer"
               required
               placeholder={officers.loading ? 'Loading officers…' : 'Choose an active officer'}

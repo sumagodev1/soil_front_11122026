@@ -263,6 +263,7 @@ function ContentList({ slug, creating, onCreatingDone }: { slug: ContentSlug; cr
         />
         {needsCrops && (
           <Select
+            searchable
             className="w-44"
             placeholder="All crops"
             options={(crops.data ?? []).map((c) => ({ value: c.id, label: c.name }))}

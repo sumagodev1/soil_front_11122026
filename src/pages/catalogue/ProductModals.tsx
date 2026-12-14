@@ -18,8 +18,10 @@ import { Alert } from '@/components/common/Alert';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { Checkbox } from '@/components/common/Checkbox';
+import { FileDropzone } from '@/components/common/FileDropzone';
 import { Modal } from '@/components/common/Modal';
 import { Select } from '@/components/common/Select';
+import { StatusToggle } from '@/components/common/StatusToggle';
 import { Switch } from '@/components/common/Switch';
 import { TextArea } from '@/components/common/TextArea';
 import { TextField } from '@/components/common/TextField';
@@ -87,16 +89,18 @@ export function ProductFormModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product]);
 
-  async function upload(kind: 'image' | 'leaflet', file: File | undefined) {
-    if (!file) return;
+  async function upload(kind: 'image' | 'leaflet', file: File | undefined): Promise<string | null> {
+    if (!file) return null;
     setUploading(kind);
     try {
       const key = await uploadFile(kind === 'image' ? 'PRODUCT_IMAGE' : 'PRODUCT_LEAFLET', file);
       if (kind === 'image') setImageKey(key);
       else setLeafletKey(key);
       setErrors((e) => ({ ...e, [kind]: '' }));
+      return key;
     } catch (err) {
       setErrors((e) => ({ ...e, [kind]: toApiError(err).message }));
+      return null;
     } finally {
       setUploading(null);
     }
@@ -184,6 +188,7 @@ export function ProductFormModal({
             maxLength={100}
           />
           <Select
+            searchable
             label="Category"
             required
             placeholder={activeCategories.length ? 'Choose a category' : 'Add categories in Masters → Product Category'}
@@ -251,6 +256,8 @@ export function ProductFormModal({
             id="product-image"
             label="Image (JPG / PNG, 5 MB)"
             accept="image/jpeg,image/png"
+            variant="image"
+            hint="JPG or PNG, up to 5 MB."
             fileKey={imageKey}
             busy={uploading === 'image'}
             error={errors.image}
@@ -261,6 +268,8 @@ export function ProductFormModal({
             id="product-leaflet"
             label="Leaflet (PDF)"
             accept="application/pdf"
+            variant="file"
+            hint="PDF."
             fileKey={leafletKey}
             busy={uploading === 'leaflet'}
             error={errors.leaflet}
@@ -277,38 +286,59 @@ function FilePick(props: {
   id: string;
   label: string;
   accept: string;
+  variant: 'image' | 'file';
+  hint: string;
   fileKey: string | null;
   busy: boolean;
   error?: string;
-  onPick: (f: File | undefined) => void;
+  /** Uploads the file; resolves to its new key, or null when the upload failed. */
+  onPick: (f: File | undefined) => Promise<string | null>;
   onClear: () => void;
 }) {
+  const { fileKey } = props;
+  // Name of the file chosen in this session (a saved file only has its key).
+  const [picked, setPicked] = useState<{ key: string; name: string } | null>(null);
+  const [preview, setPreview] = useState<{ key: string; url: string } | null>(null);
+  const showImage = props.variant === 'image';
+
+  useEffect(() => {
+    if (!showImage || !fileKey) return;
+    let live = true;
+    filesApi
+      .url(fileKey)
+      .then((url) => live && setPreview({ key: fileKey, url }))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [showImage, fileKey]);
+
+  const previewUrl = fileKey && preview?.key === fileKey ? preview.url : null;
+  const fileName = fileKey ? (picked?.key === fileKey ? picked.name : 'File attached') : null;
   return (
     <div>
-      <label htmlFor={props.id} className="text-sm font-medium text-slate-700">
-        {props.label}
-      </label>
-      <input
+      <FileDropzone
         id={props.id}
-        type="file"
+        label={props.label}
         accept={props.accept}
-        className="mt-1 block w-full text-sm"
-        onChange={(e) => props.onPick(e.target.files?.[0])}
+        variant={props.variant}
+        previewUrl={previewUrl}
+        fileName={fileName}
+        busy={props.busy}
+        error={props.error}
+        hint={showImage && fileKey && !previewUrl ? `Image attached. ${props.hint}` : props.hint}
+        onRemove={props.onClear}
+        onFiles={async (files) => {
+          const f = files[0];
+          const key = await props.onPick(f);
+          if (key && f) setPicked({ key, name: f.name });
+        }}
       />
-      <p className={`mt-1 text-xs ${props.error ? 'text-red-600' : 'text-slate-500'}`}>
-        {props.busy ? 'Uploading…' : props.error || (props.fileKey ? 'File attached.' : 'None')}
-        {props.fileKey && !props.busy && (
-          <>
-            {' '}
-            <button type="button" className="text-brand-700 underline" onClick={() => filesApi.open(props.fileKey!)}>
-              Open
-            </button>{' '}
-            <button type="button" className="text-slate-600 underline" onClick={props.onClear}>
-              Remove
-            </button>
-          </>
-        )}
-      </p>
+      {fileKey && !props.busy && (
+        <button type="button" className="mt-1 text-xs text-brand-700 underline" onClick={() => filesApi.open(fileKey)}>
+          Open
+        </button>
+      )}
     </div>
   );
 }
@@ -479,7 +509,7 @@ function PackPrices({
   cols: PriceColumn[];
   canEdit: boolean;
   busy: boolean;
-  onToggle: () => void;
+  onToggle: () => Promise<unknown>;
   onSave: (input: Parameters<typeof productsApi.setPrices>[2]) => Promise<boolean>;
 }) {
   const latest = pack.upcoming[pack.upcoming.length - 1] ?? pack.current;
@@ -530,13 +560,16 @@ function PackPrices({
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-base font-semibold text-slate-900">{pack.label}</h3>
-        <Badge tone={pack.isActive ? 'green' : 'gray'}>{pack.isActive ? 'Active' : 'Inactive'}</Badge>
+        {/* onToggle shows its own toast and error, so the switch does not. */}
+        <StatusToggle
+          active={pack.isActive}
+          entityLabel={`pack ${pack.label}`}
+          readOnly={!canEdit}
+          disabled={busy}
+          notify={false}
+          onToggle={onToggle}
+        />
         {pack.isActive && !pack.pricingComplete && <Badge tone="amber">Pricing incomplete</Badge>}
-        {canEdit && (
-          <Button variant="ghost" className="ml-auto" onClick={onToggle} disabled={busy}>
-            {pack.isActive ? 'Deactivate pack' : 'Activate pack'}
-          </Button>
-        )}
       </div>
       <p className="text-sm text-slate-600">
         Current:{' '}

@@ -52,6 +52,7 @@ export function ForgotPasswordPage() {
           {error && <Alert tone="error">{error}</Alert>}
           <TextField
             label="Email address"
+            required
             type="email"
             name="email"
             autoComplete="email"

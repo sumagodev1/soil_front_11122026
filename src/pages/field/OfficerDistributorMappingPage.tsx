@@ -94,6 +94,7 @@ export function OfficerDistributorMappingPage() {
         <>
           <div className="mb-4 flex flex-wrap items-end gap-3">
             <Select
+              searchable
               className="w-full sm:w-96"
               label="Officer"
               placeholder={officers.loading ? 'Loading officers…' : 'Choose an officer'}
@@ -581,6 +582,7 @@ function SearchPanel({
         />
         {can('tiers:list') && (
           <Select
+            searchable
             className="w-40"
             aria-label="Role"
             placeholder="All roles"
@@ -711,6 +713,7 @@ function MappingHistory({ officers }: { officers: MappingOfficer[] | null }) {
           />
         )}
         <Select
+          searchable
           className="w-64"
           aria-label="Officer (old or new)"
           placeholder="All officers"

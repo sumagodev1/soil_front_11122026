@@ -79,6 +79,7 @@ export function RefSelect({
   value,
   onChange,
   className = 'w-40',
+  searchable,
 }: {
   label: string;
   placeholder: string;
@@ -86,9 +87,12 @@ export function RefSelect({
   value: string | undefined;
   onChange: (value: string) => void;
   className?: string;
+  /** Show a search box (see Select); pass for record lists such as positions and categories. */
+  searchable?: boolean;
 }) {
   return (
     <Select
+      searchable={searchable}
       className={className}
       aria-label={label}
       placeholder={placeholder}

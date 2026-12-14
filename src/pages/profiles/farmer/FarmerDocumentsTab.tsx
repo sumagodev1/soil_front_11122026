@@ -5,15 +5,14 @@ import { uploadFile } from '@/api/notifications.api';
 import { Alert } from '@/components/common/Alert';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
+import { FileDropzone } from '@/components/common/FileDropzone';
 import { Modal } from '@/components/common/Modal';
 import { Select } from '@/components/common/Select';
 import { Spinner } from '@/components/common/Spinner';
 import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
 import { useAsync } from '@/hooks/useAsync';
-import { cn } from '@/lib/cn';
 import { formatDateTime } from '@/lib/format';
-import { REQUIRED_MARK } from '@/lib/requiredMark';
 import { DocumentPreview, Field, Fields, MapLink, Section } from '../BusinessProfileParts';
 import { DOCUMENT_LABEL, DOCUMENT_RULES, failure, formatDay, todayIso, type Failure } from './farmerParts';
 
@@ -221,24 +220,20 @@ function UploadDocumentsModal({
           }}
           options={TYPE_OPTIONS}
         />
-        <div>
-          <label className={cn('text-sm font-medium text-slate-700', REQUIRED_MARK)} htmlFor="farmer-documents-files">
-            Files
-          </label>
-          <input
-            key={type}
-            id="farmer-documents-files"
-            type="file"
-            multiple
-            accept={rule.accept}
-            className="mt-1 block text-sm"
-            disabled={saving}
-            onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
-          />
-          <p className={`mt-1 text-xs ${errors.files ? 'text-red-600' : 'text-slate-500'}`}>
-            {saving ? 'Uploading…' : errors.files || (files.length ? `${files.length} selected. ${rule.hint}` : rule.hint)}
-          </p>
-        </div>
+        <FileDropzone
+          key={type}
+          id="farmer-documents-files"
+          label="Files"
+          required
+          multiple
+          accept={rule.accept}
+          busy={saving}
+          error={errors.files || undefined}
+          hint={files.length ? `${files.length} selected. ${rule.hint}` : rule.hint}
+          fileName={files.length > 1 ? `${files.length} files: ${files.map((f) => f.name).join(', ')}` : (files[0]?.name ?? null)}
+          onRemove={() => setFiles([])}
+          onFiles={(chosen) => setFiles(chosen)}
+        />
         {type === 'SOIL_REPORT' && (
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField

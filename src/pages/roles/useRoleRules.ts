@@ -2,7 +2,7 @@ import type { Role } from '@/api/roles.api';
 import { SUPER_ADMIN_ROLE } from '@/features/access/useActor';
 import { useCan } from '@/features/access/useCan';
 
-export type RoleAction = 'view' | 'edit' | 'status' | 'permissions' | 'sidebar' | 'delete' | 'restore';
+export type RoleAction = 'view' | 'edit' | 'status' | 'permissions' | 'sidebar' | 'delete';
 
 /**
  * What the signed-in user may do to one role, with the reason when not. Mirrors the backend:
@@ -14,9 +14,9 @@ export function useRoleRules() {
   const { can, isSuperAdmin } = useCan();
 
   return (role: Role, action: RoleAction): { allowed: boolean; reason?: string } => {
-    const key = action === 'view' ? 'roles:view' : action === 'delete' || action === 'restore' ? 'roles:delete' : 'roles:edit';
+    const key = action === 'view' ? 'roles:view' : action === 'delete' ? 'roles:delete' : 'roles:edit';
     if (!can(key)) return { allowed: false, reason: `Requires ${key}` };
-    if (action === 'view' || action === 'restore') return { allowed: true };
+    if (action === 'view') return { allowed: true };
 
     if (role.isSystem) {
       if (action === 'status') return { allowed: false, reason: 'System roles cannot be deactivated' };

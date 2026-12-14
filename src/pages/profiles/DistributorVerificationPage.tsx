@@ -199,6 +199,7 @@ function ProfileQueue() {
           placeholder="Search code, firm, owner or mobile"
         />
         <Select
+          searchable
           className="w-40"
           aria-label="Role"
           placeholder="All roles"

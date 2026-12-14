@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ImagePlus, Paperclip, Users, X } from 'lucide-react';
+import { Users, X } from 'lucide-react';
 import { cropsApi } from '@/api/crops.api';
 import { toApiError } from '@/api/errors';
 import type { LocationLevel } from '@/api/locations.api';
@@ -20,6 +20,7 @@ import { tiersApi } from '@/api/tiers.api';
 import { Alert } from '@/components/common/Alert';
 import { Button } from '@/components/common/Button';
 import { Checkbox } from '@/components/common/Checkbox';
+import { FileDropzone } from '@/components/common/FileDropzone';
 import { Modal } from '@/components/common/Modal';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Select } from '@/components/common/Select';
@@ -36,6 +37,8 @@ import { AreaListPicker } from '@/pages/profiles/ProfileParts';
 type Mode = Audience['mode'];
 type Picked = { id: string; label: string };
 const MAX_ATTACHMENTS = 5;
+/** A local preview of a chosen image (none where the browser cannot make one). */
+const localUrl = (f: File) => (typeof URL.createObjectURL === 'function' ? URL.createObjectURL(f) : null);
 
 const FILTER_LEVELS: Record<CampaignApp, LocationLevel[]> = {
   FARMER: ['DISTRICT', 'TALUKA', 'VILLAGE'],
@@ -70,7 +73,8 @@ export function SendNotificationModal({ open, onClose, onSent }: { open: boolean
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [files, setFiles] = useState<{ name: string; key: string }[]>([]);
-  const [image, setImage] = useState<{ name: string; key: string } | null>(null);
+  const [image, setImage] = useState<{ name: string; key: string; url: string | null } | null>(null);
+  useEffect(() => () => void (image?.url && URL.revokeObjectURL(image.url)), [image]);
   const [link, setLink] = useState('');
   const [later, setLater] = useState(false);
   const [when, setWhen] = useState('');
@@ -145,15 +149,15 @@ export function SendNotificationModal({ open, onClose, onSent }: { open: boolean
     };
   }, [app, mode, search, open]);
 
-  async function addFiles(list: FileList | null, purpose: 'NOTIFICATION_ATTACHMENT' | 'NOTIFICATION_IMAGE') {
-    if (!list?.length) return;
+  async function addFiles(list: File[], purpose: 'NOTIFICATION_ATTACHMENT' | 'NOTIFICATION_IMAGE') {
+    if (!list.length) return;
     setBusy('upload');
     setError(null);
     try {
-      for (const f of Array.from(list)) {
+      for (const f of list) {
         if (purpose === 'NOTIFICATION_ATTACHMENT' && files.length >= MAX_ATTACHMENTS) break;
         const key = await uploadFile(purpose, f);
-        if (purpose === 'NOTIFICATION_IMAGE') setImage({ name: f.name, key });
+        if (purpose === 'NOTIFICATION_IMAGE') setImage({ name: f.name, key, url: localUrl(f) });
         else setFiles((v) => [...v, { name: f.name, key }]);
       }
     } catch (err) {
@@ -437,25 +441,16 @@ export function SendNotificationModal({ open, onClose, onSent }: { open: boolean
 
           {app === 'FARMER' && (
             <div>
-              <label htmlFor="notification-files" className="mb-1.5 flex items-center gap-1 text-sm font-medium text-slate-700">
-                <Paperclip className="size-4" /> Attachments (optional)
-              </label>
-              <input
+              <FileDropzone
                 id="notification-files"
-                type="file"
+                label="Attachments (optional)"
                 multiple
-                disabled={files.length >= MAX_ATTACHMENTS || busy === 'upload'}
                 accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
-                onChange={(e) => {
-                  void addFiles(e.target.files, 'NOTIFICATION_ATTACHMENT');
-                  e.target.value = '';
-                }}
-                className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-brand-700"
+                disabled={files.length >= MAX_ATTACHMENTS}
+                busy={busy === 'upload'}
+                onFiles={(list) => addFiles(list, 'NOTIFICATION_ATTACHMENT')}
+                hint={`Up to ${MAX_ATTACHMENTS} files: PDF, JPG, PNG, DOC/DOCX, XLS/XLSX; size limit in Settings → Notifications.`}
               />
-              <p className="mt-1 text-xs text-slate-500">
-                Up to {MAX_ATTACHMENTS} files: PDF, JPG, PNG, DOC/DOCX, XLS/XLSX; size limit in Settings → Notifications.
-                {busy === 'upload' && ' Uploading…'}
-              </p>
               {files.length > 0 && (
                 <ul className="mt-2 flex flex-wrap gap-1.5">
                   {files.map((f) => (
@@ -477,28 +472,18 @@ export function SendNotificationModal({ open, onClose, onSent }: { open: boolean
 
           {app === 'DISTRIBUTOR' && (
             <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="notification-image" className="mb-1.5 flex items-center gap-1 text-sm font-medium text-slate-700">
-                  <ImagePlus className="size-4" /> Image (optional)
-                </label>
-                {image ? (
-                  <p className="flex items-center gap-2 text-sm">
-                    {image.name}
-                    <Button variant="ghost" onClick={() => setImage(null)}>
-                      Remove
-                    </Button>
-                  </p>
-                ) : (
-                  <input
-                    id="notification-image"
-                    type="file"
-                    accept=".jpg,.jpeg,.png"
-                    disabled={busy === 'upload'}
-                    onChange={(e) => void addFiles(e.target.files, 'NOTIFICATION_IMAGE')}
-                    className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-brand-700"
-                  />
-                )}
-              </div>
+              <FileDropzone
+                id="notification-image"
+                label="Image (optional)"
+                variant={image && !image.url ? 'file' : 'image'}
+                accept=".jpg,.jpeg,.png"
+                busy={busy === 'upload'}
+                previewUrl={image?.url}
+                fileName={image?.name}
+                onRemove={() => setImage(null)}
+                onFiles={(list) => addFiles(list, 'NOTIFICATION_IMAGE')}
+                hint="JPG or PNG."
+              />
               <Select
                 label="Opens in the app (optional)"
                 placeholder="Notification details"

@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { MapMarker } from '@/api/profiles.api';
+import { chooseValue, optionLabels } from '@/test/select';
 
 // Leaflet needs a real browser: plain stand-ins that render the markers, their labels and popups.
 vi.mock('react-leaflet', () => ({
@@ -134,17 +135,17 @@ describe('<DistributorMapPage>', () => {
   it('filters by role, account status and a location of any level; Clear resets them', async () => {
     const user = userEvent.setup();
     renderPage();
-    await waitFor(() => expect(within(screen.getByLabelText('Role')).getByRole('option', { name: 'Dealer' })).toBeInTheDocument());
-    await user.selectOptions(screen.getByLabelText('Role'), 't2');
+    await waitFor(() => expect(optionLabels(screen.getByLabelText('Role'))).toContain('Dealer'));
+    chooseValue(screen.getByLabelText('Role'), 't2');
     expect(map).toHaveBeenLastCalledWith({ tierId: 't2' });
     await user.selectOptions(screen.getByLabelText('Account status'), 'ACTIVE');
     expect(map).toHaveBeenLastCalledWith({ tierId: 't2', status: 'ACTIVE' });
     const location = screen.getByRole('group', { name: 'Location' });
-    await waitFor(() => expect(within(location).getByRole('option', { name: 'Maharashtra' })).toBeInTheDocument());
-    await user.selectOptions(within(location).getAllByRole('combobox')[0]!, 's1');
+    await waitFor(() => expect(optionLabels(within(location).getAllByRole('combobox')[0]!)).toContain('Maharashtra'));
+    chooseValue(within(location).getAllByRole('combobox')[0]!, 's1');
     expect(map).toHaveBeenLastCalledWith({ tierId: 't2', status: 'ACTIVE', locationId: 's1' });
-    await waitFor(() => expect(within(location).getByRole('option', { name: 'Pune Division' })).toBeInTheDocument());
-    await user.selectOptions(within(location).getAllByRole('combobox')[1]!, 'dv1');
+    await waitFor(() => expect(optionLabels(within(location).getAllByRole('combobox')[1]!)).toContain('Pune Division'));
+    chooseValue(within(location).getAllByRole('combobox')[1]!, 'dv1');
     expect(map).toHaveBeenLastCalledWith({ tierId: 't2', status: 'ACTIVE', locationId: 'dv1' });
 
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));

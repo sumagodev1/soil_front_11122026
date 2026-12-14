@@ -250,6 +250,7 @@ export function DeactivateOfficerModal({ officer, onClose, onDone }: { officer: 
           off. History is kept.
         </p>
         <Select
+          searchable
           label="Replacement officer"
           required
           placeholder="Choose an active officer"

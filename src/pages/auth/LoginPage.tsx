@@ -78,6 +78,7 @@ export function LoginPage() {
 
         <TextField
           label="Email or username"
+          required
           hideLabel
           placeholder="Email or username"
           icon={Mail}
@@ -91,6 +92,7 @@ export function LoginPage() {
         <div>
           <TextField
             label="Password"
+            required
             hideLabel
             placeholder="Password"
             icon={Lock}

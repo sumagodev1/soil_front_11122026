@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { ArrowLeft, Shuffle, Video } from 'lucide-react';
+import { ArrowLeft, CalendarDays, MapPin, Phone, Shuffle, UserCog, Video, type LucideIcon } from 'lucide-react';
 import { toApiError } from '@/api/errors';
 import { farmerManagementApi, type FarmerDetail } from '@/api/farmerManagement.api';
 import type { MeetingCandidate } from '@/api/meetings.api';
@@ -10,10 +10,11 @@ import { Button } from '@/components/common/Button';
 import { FullPageSpinner } from '@/components/common/Spinner';
 import { Tabs } from '@/components/common/Tabs';
 import { useCan } from '@/features/access/useCan';
-import { formatDateTime } from '@/lib/format';
+import { formatDate, formatDateTime } from '@/lib/format';
 import { MeetingFormModal } from '@/pages/meetings/MeetingFormModal';
 import { ForbiddenPage } from '@/pages/errors/ForbiddenPage';
 import { NotFoundPage } from '@/pages/errors/NotFoundPage';
+import { ImageThumb } from '../BusinessProfileParts';
 import { ProfileStatusBadge } from '../ProfileParts';
 import { FarmerActivityTab } from './FarmerActivityTab';
 import { FarmerCropResultsTab } from './FarmerCropResultsTab';
@@ -148,46 +149,66 @@ export function FarmerDetailPage() {
         <ArrowLeft className="size-4" /> Farmers
       </Link>
 
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{farmer.name}</h1>
-          <p className="font-mono text-sm text-slate-500">{farmer.code}</p>
-          <div className="mt-1.5 flex flex-wrap items-start gap-1.5">
-            {deleted ? (
-              <Badge tone="red">Deleted</Badge>
-            ) : (
-              <ProfileStatusBadge status={farmer.status} reason={farmer.statusReason} loginEnabled={farmer.loginEnabled} />
-            )}
-            {farmer.isNew && <Badge tone="brand">New</Badge>}
-            {farmer.source === 'APP' ? <Badge tone="blue">Self-registered</Badge> : <Badge>Manual</Badge>}
+      <div className="mb-6 overflow-hidden rounded-2xl bg-white shadow-xs ring-1 ring-slate-200">
+        <div className="h-20 bg-linear-to-r from-brand-300 via-brand-200 to-brand-100" aria-hidden />
+        <div className="flex flex-wrap items-end justify-between gap-4 px-5 pb-4">
+          <div className="-mt-10 flex min-w-0 items-end gap-4">
+            <ImageThumb fileKey={farmer.photoKey} alt="Farmer photo" className="size-24 rounded-full border-4 border-white shadow-md" />
+            <div className="min-w-0 pb-1">
+              <h1 className="truncate text-2xl font-semibold tracking-tight text-slate-900">{farmer.name}</h1>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-600">{farmer.code}</span>
+                {deleted ? (
+                  <Badge tone="red">Deleted</Badge>
+                ) : (
+                  <ProfileStatusBadge status={farmer.status} reason={farmer.statusReason} loginEnabled={farmer.loginEnabled} />
+                )}
+                {farmer.isNew && <Badge tone="brand">New</Badge>}
+                {farmer.source === 'APP' ? <Badge tone="blue">Self-registered</Badge> : <Badge>Manual</Badge>}
+              </div>
+            </div>
           </div>
+          {(canEdit || canSchedule) && (
+            <div className="flex flex-wrap gap-2 pb-1">
+              {canSchedule && (
+                <Button
+                  variant="secondary"
+                  disabled={!invitable}
+                  title={invitable ? undefined : 'Only active farmers with an app login can be invited.'}
+                  onClick={() => setScheduling(true)}
+                >
+                  <Video className="size-4" /> Schedule one-to-one
+                </Button>
+              )}
+              {canEdit && (
+                <Button variant="secondary" onClick={() => setReassigning(true)}>
+                  <Shuffle className="size-4" /> Reassign
+                </Button>
+              )}
+            </div>
+          )}
         </div>
-        {(canEdit || canSchedule) && (
-          <div className="flex flex-wrap gap-2">
-            {canSchedule && (
-              <Button
-                variant="secondary"
-                disabled={!invitable}
-                title={invitable ? undefined : 'Only active farmers with an app login can be invited.'}
-                onClick={() => setScheduling(true)}
-              >
-                <Video className="size-4" /> Schedule one-to-one
-              </Button>
-            )}
-            {canEdit && (
-              <Button variant="secondary" onClick={() => setReassigning(true)}>
-                <Shuffle className="size-4" /> Reassign
-              </Button>
-            )}
-          </div>
-        )}
+        <dl aria-label="Key facts" className="grid border-t border-slate-100 bg-slate-50/60 sm:grid-cols-2 lg:grid-cols-4">
+          <Fact icon={Phone} label="Mobile" value={<span className="tabular-nums">{farmer.mobile}</span>} />
+          <Fact icon={MapPin} label="Village" value={farmer.village.name} sub={farmer.villagePath} />
+          <Fact
+            icon={UserCog}
+            label="Officer · Distributor"
+            value={farmer.officer?.name ?? 'No officer'}
+            sub={farmer.distributor?.businessName ?? 'No distributor'}
+          />
+          <Fact
+            icon={CalendarDays}
+            label="Registered"
+            value={formatDate(farmer.createdAt)}
+            sub={farmer.lastLoginAt ? `Last login ${formatDate(farmer.lastLoginAt)}` : 'Never logged in'}
+          />
+        </dl>
       </div>
 
       {deleted && (
         <div className="mb-4">
-          <Alert tone="warning">
-            Deleted on {formatDateTime(farmer.deletedAt)}. Restore it from the Farmers list to see the rest of the record.
-          </Alert>
+          <Alert tone="warning">Deleted on {formatDateTime(farmer.deletedAt)}. Only the profile of a deleted farmer is shown.</Alert>
         </div>
       )}
 
@@ -212,7 +233,7 @@ export function FarmerDetailPage() {
         ]}
       />
 
-      <div className="rounded-xl bg-white p-5 ring-1 ring-slate-200">
+      <div className="rounded-2xl bg-white p-5 shadow-xs ring-1 ring-slate-200">
         {tab === 'profile' && <FarmerProfileTab farmer={farmer} historyVersion={historyVersion} showHistory={!deleted} />}
         {tab === 'location' && <FarmerDocumentsTab farmer={farmer} canUpload={canEdit} />}
         {tab === 'farms' && <FarmerFarmsTab farmerId={farmer.id} canCorrect={can('schedule_monitoring:approve')} />}
@@ -253,5 +274,25 @@ export function FarmerDetailPage() {
         }}
       />
     </>
+  );
+}
+
+/** One cell of the header's key-facts strip. */
+function Fact({ icon: Icon, label, value, sub }: { icon: LucideIcon; label: string; value: ReactNode; sub?: string }) {
+  return (
+    <div className="flex min-w-0 items-start gap-3 border-slate-100 px-5 py-3 sm:border-r sm:last:border-r-0">
+      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-brand-700 ring-1 ring-slate-200">
+        <Icon className="size-4" aria-hidden />
+      </span>
+      <div className="min-w-0">
+        <dt className="text-xs font-medium tracking-wide text-slate-500 uppercase">{label}</dt>
+        <dd className="truncate text-sm font-medium text-slate-900">{value}</dd>
+        {sub && (
+          <dd className="truncate text-xs text-slate-500" title={sub}>
+            {sub}
+          </dd>
+        )}
+      </div>
+    </div>
   );
 }

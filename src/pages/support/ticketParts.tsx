@@ -113,6 +113,7 @@ export function AssigneeFilter({
 }) {
   return (
     <Select
+      searchable
       className="w-44"
       aria-label="Assignee"
       placeholder="Any assignee"
@@ -205,6 +206,7 @@ export function TicketFilterBar({
           />
         )}
         <Select
+          searchable
           className="w-52"
           aria-label="Type"
           placeholder={complaintsOnly ? 'All complaint types' : 'All types'}

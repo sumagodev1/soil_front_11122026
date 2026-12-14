@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { ArchiveRestore, Eye, KeyRound, LockOpen, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { Eye, KeyRound, LockOpen, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { usersApi, type User } from '@/api/users.api';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
@@ -12,17 +12,17 @@ import { ResetFiltersButton } from '@/components/common/ResetFiltersButton';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Select } from '@/components/common/Select';
 import { StatusToggle } from '@/components/common/StatusToggle';
-import { Tabs } from '@/components/common/Tabs';
 import { PermissionGuard } from '@/components/access/PermissionGuard';
 import { useCan } from '@/features/access/useCan';
 import { useListQuery } from '@/hooks/useListQuery';
 import { useRoleOptions } from '@/hooks/useRoleOptions';
 import { formatDate, formatDateTime, fullName, timeAgo } from '@/lib/format';
+import { ProfileLinksCell, useProfileLinks } from './ProfileLinks';
 import { UserAvatar } from './UserAvatar';
 import { useUserDialogs } from './useUserDialogs';
 import { useUserRules } from './useUserRules';
 
-const FILTERS = ['status', 'roleId', 'deleted'] as const;
+const FILTERS = ['status', 'roleId'] as const;
 const STATUS_OPTIONS = [
   { value: 'active', label: 'Active' },
   { value: 'inactive', label: 'Inactive' },
@@ -40,7 +40,6 @@ export function UsersPage() {
     filterKeys: FILTERS,
   });
   const { params, setParams, updateRow, reload } = list;
-  const deletedView = params.filters.deleted === 'true';
 
   const dialogs = useUserDialogs(
     useCallback(
@@ -53,6 +52,7 @@ export function UsersPage() {
   );
   const openDialog = dialogs.open;
   const navigate = useNavigate();
+  const profileLinks = useProfileLinks(list.rows);
 
   const columns = useMemo<Column<User>[]>(() => {
     const cols: Column<User>[] = [
@@ -64,7 +64,7 @@ export function UsersPage() {
           <div className="flex min-w-48 items-center gap-3">
             <UserAvatar user={u} />
             <div className="min-w-0">
-              {rules(u, 'view').allowed && !deletedView ? (
+              {rules(u, 'view').allowed ? (
                 <Link to={`/users/${u.id}`} className="block truncate font-medium text-slate-900 hover:text-brand-700">
                   {fullName(u)}
                 </Link>
@@ -93,50 +93,43 @@ export function UsersPage() {
             <span className="text-xs text-slate-400">No role</span>
           ),
       },
+      { key: 'profile', header: 'Profile', cell: (u) => <ProfileLinksCell user={u} links={profileLinks} /> },
     ];
 
-    if (deletedView) {
-      cols.push({
-        key: 'deletedAt',
-        header: 'Deleted',
-        cell: (u) => <span className="text-slate-600">{formatDateTime(u.deletedAt)}</span>,
-      });
-    } else {
-      cols.push({
-        key: 'status',
-        header: 'Status',
-        cell: (u) => {
-          const rule = rules(u, 'status');
-          return (
-            <div className="flex flex-col items-start gap-1">
-              <StatusToggle
-                active={u.isActive}
-                entityLabel={fullName(u)}
-                readOnly={!can('users:edit')}
-                disabled={!rule.allowed}
-                disabledReason={rule.reason}
-                onToggle={async (next) => updateRow((r) => r.id === u.id, await usersApi.setStatus(u.id, next))}
-              />
-              {u.isLocked && (
-                <Badge tone="red" title={`Locked until ${formatDateTime(u.lockedUntil)}`}>
-                  Locked
-                </Badge>
-              )}
-            </div>
-          );
-        },
-      });
-      cols.push({
-        key: 'lastLoginAt',
-        header: 'Last sign-in',
-        sortKey: 'lastLoginAt',
-        cell: (u) => (
-          <span className="whitespace-nowrap text-slate-600" title={formatDateTime(u.lastLoginAt)}>
-            {timeAgo(u.lastLoginAt)}
-          </span>
-        ),
-      });
-    }
+    cols.push({
+      key: 'status',
+      header: 'Status',
+      cell: (u) => {
+        const rule = rules(u, 'status');
+        return (
+          <div className="flex flex-col items-start gap-1">
+            <StatusToggle
+              active={u.isActive}
+              entityLabel={fullName(u)}
+              readOnly={!can('users:edit')}
+              disabled={!rule.allowed}
+              disabledReason={rule.reason}
+              onToggle={async (next) => updateRow((r) => r.id === u.id, await usersApi.setStatus(u.id, next))}
+            />
+            {u.isLocked && (
+              <Badge tone="red" title={`Locked until ${formatDateTime(u.lockedUntil)}`}>
+                Locked
+              </Badge>
+            )}
+          </div>
+        );
+      },
+    });
+    cols.push({
+      key: 'lastLoginAt',
+      header: 'Last sign-in',
+      sortKey: 'lastLoginAt',
+      cell: (u) => (
+        <span className="whitespace-nowrap text-slate-600" title={formatDateTime(u.lastLoginAt)}>
+          {timeAgo(u.lastLoginAt)}
+        </span>
+      ),
+    });
 
     cols.push({
       key: 'createdAt',
@@ -155,16 +148,6 @@ export function UsersPage() {
           disabled: !r(a).allowed,
           hint: r(a).reason,
         });
-        if (deletedView) {
-          return (
-            <RowActions
-              label={`Actions for ${fullName(u)}`}
-              actions={[
-                { label: 'Restore', icon: ArchiveRestore, ...act('restore'), onClick: () => openDialog({ kind: 'restore', user: u }) },
-              ]}
-            />
-          );
-        }
         return (
           <RowActions
             label={`Actions for ${fullName(u)}`}
@@ -193,7 +176,7 @@ export function UsersPage() {
       },
     });
     return cols;
-  }, [rules, deletedView, can, updateRow, openDialog, navigate, roleOptions.available]);
+  }, [rules, can, updateRow, openDialog, navigate, roleOptions.available, profileLinks]);
 
   return (
     <>
@@ -209,15 +192,6 @@ export function UsersPage() {
         }
       />
 
-      <Tabs
-        value={deletedView ? 'deleted' : 'active'}
-        onChange={(v) => setParams({ filters: { deleted: v === 'deleted' ? 'true' : '', status: '' } })}
-        items={[
-          { value: 'active', label: 'Users' },
-          { value: 'deleted', label: 'Deleted', hidden: !can('users:delete') },
-        ]}
-      />
-
       <div className="mb-4 flex flex-wrap gap-3">
         <SearchInput
           className="w-full sm:w-72"
@@ -225,17 +199,16 @@ export function UsersPage() {
           onChange={(search) => setParams({ search })}
           placeholder="Search name, email or username"
         />
-        {!deletedView && (
-          <Select
-            className="w-40"
-            placeholder="All statuses"
-            options={STATUS_OPTIONS}
-            value={params.filters.status}
-            onChange={(e) => setParams({ filters: { status: e.target.value } })}
-          />
-        )}
+        <Select
+          className="w-40"
+          placeholder="All statuses"
+          options={STATUS_OPTIONS}
+          value={params.filters.status}
+          onChange={(e) => setParams({ filters: { status: e.target.value } })}
+        />
         {roleOptions.available && (
           <Select
+            searchable
             className="w-48"
             placeholder="All roles"
             options={roleOptions.roles.map((r) => ({ value: r.id, label: r.name }))}
@@ -255,7 +228,7 @@ export function UsersPage() {
         onRetry={reload}
         sort={{ sortBy: params.sortBy, sortOrder: params.sortOrder }}
         onSortChange={(s) => setParams(s)}
-        emptyTitle={deletedView ? 'No deleted users' : 'No users found'}
+        emptyTitle="No users found"
         emptyText={params.search || params.filters.status || params.filters.roleId ? 'Try a different search or filter.' : undefined}
         footer={
           list.meta && (
@@ -271,6 +244,6 @@ export function UsersPage() {
 
 function keyFor(action: string) {
   if (action === 'view') return 'users:view';
-  if (action === 'delete' || action === 'restore') return 'users:delete';
+  if (action === 'delete') return 'users:delete';
   return 'users:edit';
 }

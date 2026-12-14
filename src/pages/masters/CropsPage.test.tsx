@@ -21,6 +21,12 @@ vi.mock('@/api/crops.api', async (orig) => ({
   ...(await orig<typeof import('@/api/crops.api')>()),
   cropsApi: { list: vi.fn(async () => [crop]), addStage: (...a: unknown[]) => addStage(...(a as [])) },
 }));
+const uploadFile = vi.fn(async () => 'crops/leaf.png');
+vi.mock('@/api/notifications.api', async (orig) => ({
+  ...(await orig<typeof import('@/api/notifications.api')>()),
+  uploadFile: (...a: unknown[]) => uploadFile(...(a as [])),
+  filesApi: { url: vi.fn(async (key: string) => `https://files.test/${key}`), open: vi.fn() },
+}));
 vi.mock('@/features/access/useCan', () => ({ useCan: () => ({ can: () => true, isSuperAdmin: true, scopeOf: () => 'ALL' }) }));
 vi.mock('@/components/feedback/toast', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
@@ -49,5 +55,21 @@ describe('<CropsPage>', () => {
       startDay: 50,
       endDay: 120,
     });
+  });
+
+  it('uploads a crop image from the drop zone and shows its preview', async () => {
+    const user = userEvent.setup();
+    render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <CropsPage /> }])} />);
+    await user.click(await screen.findByRole('button', { name: /Add crop/ }));
+    const dialog = await screen.findByRole('dialog');
+    const file = new File(['png'], 'leaf.png', { type: 'image/png' });
+    await user.upload(within(dialog).getByLabelText('Image (JPG / PNG, 5 MB)'), file);
+    expect(uploadFile).toHaveBeenCalledWith('CROP_IMAGE', file);
+    expect(await within(dialog).findByAltText('Image (JPG / PNG, 5 MB) preview')).toHaveAttribute(
+      'src',
+      'https://files.test/crops/leaf.png',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Remove Image (JPG / PNG, 5 MB)' }));
+    expect(within(dialog).queryByAltText('Image (JPG / PNG, 5 MB) preview')).not.toBeInTheDocument();
   });
 });

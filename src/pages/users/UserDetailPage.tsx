@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ArrowLeft, KeyRound, LockOpen, Pencil, ShieldCheck, Trash2 } from 'lucide-react';
 import { errorMessage, toApiError } from '@/api/errors';
@@ -14,6 +14,7 @@ import { useRoleOptions } from '@/hooks/useRoleOptions';
 import { formatDateTime, fullName, timeAgo } from '@/lib/format';
 import { NotFoundPage } from '@/pages/errors/NotFoundPage';
 import { ForbiddenPage } from '@/pages/errors/ForbiddenPage';
+import { ProfileLinksCell, profileKindsOf, useProfileLinks } from './ProfileLinks';
 import { UserAvatar } from './UserAvatar';
 import { useUserDialogs } from './useUserDialogs';
 import { useUserRules, type UserAction } from './useUserRules';
@@ -68,6 +69,8 @@ export function UserDetailPage() {
       [load, navigate],
     ),
   );
+
+  const profileLinks = useProfileLinks(useMemo(() => (user ? [user] : []), [user]));
 
   if (status === 'loading') return <FullPageSpinner label="Loading user…" />;
   if (status === 'notfound') return <NotFoundPage />;
@@ -166,6 +169,12 @@ export function UserDetailPage() {
                   </Badge>
                 ),
               )}
+            </div>
+          )}
+          {profileKindsOf(user).length > 0 && (
+            <div className="mt-4">
+              <h3 className="mb-1.5 text-sm font-medium text-slate-600">Linked profile</h3>
+              <ProfileLinksCell user={user} links={profileLinks} />
             </div>
           )}
 

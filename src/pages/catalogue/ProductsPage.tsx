@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, History, IndianRupee, Pencil, Plus, PowerOff, Upload } from 'lucide-react';
+import { History, IndianRupee, Pencil, Plus, Upload } from 'lucide-react';
 import { mastersApi } from '@/api/masters.api';
 import { inr, productsApi, type Product } from '@/api/products.api';
 import { Badge } from '@/components/common/Badge';
@@ -12,6 +12,7 @@ import { ResetFiltersButton } from '@/components/common/ResetFiltersButton';
 import { RowActions } from '@/components/common/RowActions';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Select } from '@/components/common/Select';
+import { StatusToggle } from '@/components/common/StatusToggle';
 import { toast } from '@/components/feedback/toast';
 import { useCan } from '@/features/access/useCan';
 import { useAsync } from '@/hooks/useAsync';
@@ -89,7 +90,19 @@ export function ProductsPage() {
         header: 'Status',
         cell: (p) => (
           <div className="flex flex-col items-start gap-1">
-            <Badge tone={p.isActive ? 'green' : 'gray'}>{p.isActive ? 'Active' : 'Inactive'}</Badge>
+            {/* Both directions ask first (the dialog below), so the switch itself shows no toast. */}
+            <StatusToggle
+              active={p.isActive}
+              entityLabel={p.name}
+              readOnly={!edit}
+              notify={false}
+              disabled={!p.isActive && !p.pricingComplete}
+              disabledReason="Complete the prices of every active pack first."
+              onToggle={() => {
+                setToggling(p);
+                return Promise.resolve();
+              }}
+            />
             {!p.pricingComplete && <Badge tone="amber">Pricing incomplete</Badge>}
           </div>
         ),
@@ -105,15 +118,6 @@ export function ProductsPage() {
               { label: 'Prices & pack sizes', icon: IndianRupee, onClick: () => setPricing(p) },
               { label: 'Edit details', icon: Pencil, hidden: !edit, onClick: () => setEditing(p) },
               { label: 'Price history', icon: History, onClick: () => setHistory(p) },
-              {
-                label: 'Activate',
-                icon: CheckCircle2,
-                hidden: !edit || p.isActive,
-                disabled: !p.pricingComplete,
-                hint: p.pricingComplete ? undefined : 'Complete the prices of every active pack first.',
-                onClick: () => setToggling(p),
-              },
-              { label: 'Deactivate', icon: PowerOff, danger: true, hidden: !edit || !p.isActive, onClick: () => setToggling(p) },
             ]}
           />
         ),
@@ -150,6 +154,7 @@ export function ProductsPage() {
           placeholder="Search name or product ID"
         />
         <Select
+          searchable
           className="w-48"
           placeholder="All categories"
           options={(categories.data ?? []).map((c) => ({ value: c.id, label: c.name }))}

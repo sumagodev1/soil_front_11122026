@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { ArchiveRestore, ChevronRight, FileUp, FolderOpen, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronRight, FileUp, FolderOpen, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
 import { LocationImportModal } from './LocationImportModal';
 import { LocationsFlatView } from './LocationsFlatView';
 import { toApiError } from '@/api/errors';
@@ -10,7 +10,6 @@ import { Badge, type BadgeTone } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { DataTable, type Column } from '@/components/common/DataTable';
-import { LiveDeletedToggle, useLiveOrDeleted } from '@/components/common/LiveDeletedToggle';
 import { Modal } from '@/components/common/Modal';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Pagination } from '@/components/common/Pagination';
@@ -25,9 +24,8 @@ import { toast } from '@/components/feedback/toast';
 import { useCan } from '@/features/access/useCan';
 import { useAsync } from '@/hooks/useAsync';
 import { useListQuery } from '@/hooks/useListQuery';
-import { formatDateTime } from '@/lib/format';
 
-const FILTERS = ['parentId', 'status', 'show'] as const;
+const FILTERS = ['parentId', 'status'] as const;
 
 const LEVEL_TONE: Record<LocationLevel, BadgeTone> = {
   STATE: 'brand',
@@ -65,13 +63,10 @@ export function LocationsPage() {
 /** Browse one level at a time: States, then the Divisions/Districts of a State, and so on down to Villages. */
 function LocationsTreeView({ tabs }: { tabs: ReactNode }) {
   const { can } = useCan();
-  const [view, setView] = useLiveOrDeleted(can('locations:delete'));
-  const deletedView = view === 'deleted';
-
   const list = useListQuery<Location>({
     fetcher: (q, signal) => {
-      const { parentId, show, ...rest } = q;
-      return locationsApi.list({ ...rest, parentId: parentId || 'root', ...(show === 'deleted' ? { deleted: 'true' } : {}) }, signal);
+      const { parentId, ...rest } = q;
+      return locationsApi.list({ ...rest, parentId: parentId || 'root' }, signal);
     },
     defaultSort: { sortBy: 'name', sortOrder: 'asc' },
     defaultLimit: 20,
@@ -87,7 +82,6 @@ function LocationsTreeView({ tabs }: { tabs: ReactNode }) {
 
   const [editing, setEditing] = useState<Location | { level: LocationLevel[] } | null>(null);
   const [deleting, setDeleting] = useState<Location | null>(null);
-  const [restoring, setRestoring] = useState<Location | null>(null);
   const [importing, setImporting] = useState(false);
 
   const open = (id: string | null) => setParams({ search: '', filters: { parentId: id ?? '', status: '' } });
@@ -100,7 +94,7 @@ function LocationsTreeView({ tabs }: { tabs: ReactNode }) {
         sortKey: 'name',
         cell: (l) => (
           <div className="flex min-w-48 items-center gap-2">
-            {l.level !== 'VILLAGE' && !deletedView ? (
+            {l.level !== 'VILLAGE' ? (
               <button type="button" onClick={() => open(l.id)} className="font-medium text-slate-900 hover:text-brand-700 hover:underline">
                 {l.name}
               </button>
@@ -126,30 +120,22 @@ function LocationsTreeView({ tabs }: { tabs: ReactNode }) {
         cell: (l) => (l.level === 'VILLAGE' ? <span className="text-slate-400">—</span> : l.childCount),
       },
     ];
-    if (deletedView) {
-      cols.push({
-        key: 'deletedAt',
-        header: 'Deleted',
-        cell: (l) => <span className="whitespace-nowrap text-slate-600">{formatDateTime(l.deletedAt)}</span>,
-      });
-    } else {
-      cols.push({
-        key: 'status',
-        header: 'Status',
-        cell: (l) => (
-          <StatusToggle
-            active={l.isActive}
-            entityLabel={`${LEVEL_LABEL[l.level]} ${l.name}`}
-            readOnly={!can('locations:edit')}
-            onToggle={async (next) => {
-              const updated = await locationsApi.setStatus(l.id, next);
-              updateRow((x) => x.id === l.id, updated);
-              if (updated.alsoDeactivated) toast.info(`${updated.alsoDeactivated} location(s) below it were deactivated too`);
-            }}
-          />
-        ),
-      });
-    }
+    cols.push({
+      key: 'status',
+      header: 'Status',
+      cell: (l) => (
+        <StatusToggle
+          active={l.isActive}
+          entityLabel={`${LEVEL_LABEL[l.level]} ${l.name}`}
+          readOnly={!can('locations:edit')}
+          onToggle={async (next) => {
+            const updated = await locationsApi.setStatus(l.id, next);
+            updateRow((x) => x.id === l.id, updated);
+            if (updated.alsoDeactivated) toast.info(`${updated.alsoDeactivated} location(s) below it were deactivated too`);
+          }}
+        />
+      ),
+    });
     cols.push({
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
@@ -157,36 +143,28 @@ function LocationsTreeView({ tabs }: { tabs: ReactNode }) {
       cell: (l) => (
         <RowActions
           label={`Actions for ${l.name}`}
-          actions={
-            deletedView
-              ? [{ label: 'Restore', icon: ArchiveRestore, hidden: !can('locations:delete'), onClick: () => setRestoring(l) }]
-              : [
-                  { label: 'Open', icon: FolderOpen, hidden: l.level === 'VILLAGE', onClick: () => open(l.id) },
-                  { label: 'Edit', icon: Pencil, hidden: !can('locations:edit'), onClick: () => setEditing(l) },
-                  {
-                    label: 'Delete',
-                    icon: Trash2,
-                    danger: true,
-                    hidden: !can('locations:delete'),
-                    disabled: l.childCount > 0,
-                    hint: l.childCount > 0 ? `Has ${l.childCount} sub-location(s). Deactivate it instead.` : undefined,
-                    onClick: () => setDeleting(l),
-                  },
-                ]
-          }
+          actions={[
+            { label: 'Open', icon: FolderOpen, hidden: l.level === 'VILLAGE', onClick: () => open(l.id) },
+            { label: 'Edit', icon: Pencil, hidden: !can('locations:edit'), onClick: () => setEditing(l) },
+            {
+              label: 'Delete',
+              icon: Trash2,
+              danger: true,
+              hidden: !can('locations:delete'),
+              disabled: l.childCount > 0,
+              hint: l.childCount > 0 ? `Has ${l.childCount} sub-location(s). Deactivate it instead.` : undefined,
+              onClick: () => setDeleting(l),
+            },
+          ]}
         />
       ),
     });
     return cols;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [can, deletedView, updateRow]);
+  }, [can, updateRow]);
 
   const levelName = parentId ? (here ? `${LEVEL_LABEL[here.level]} ${here.name}` : '') : '';
-  const emptyTitle = deletedView
-    ? 'No deleted locations here'
-    : parentId
-      ? `Nothing added under ${here?.name ?? 'this location'} yet`
-      : 'No States yet';
+  const emptyTitle = parentId ? `Nothing added under ${here?.name ?? 'this location'} yet` : 'No States yet';
 
   return (
     <>
@@ -194,7 +172,6 @@ function LocationsTreeView({ tabs }: { tabs: ReactNode }) {
         title="Locations"
         description="State → Division → District → Taluka → Village. Division is optional. A used location is deactivated, never deleted."
         actions={
-          !deletedView &&
           can('locations:create') && (
             <div className="flex flex-wrap gap-2">
               {can('locations:edit') && (
@@ -248,7 +225,7 @@ function LocationsTreeView({ tabs }: { tabs: ReactNode }) {
           </Alert>
         </div>
       )}
-      {here && !here.isActive && !deletedView && (
+      {here && !here.isActive && (
         <div className="mb-4">
           <Alert tone="warning">{levelName} is inactive. Activate it before adding locations under it.</Alert>
         </div>
@@ -261,24 +238,17 @@ function LocationsTreeView({ tabs }: { tabs: ReactNode }) {
           onChange={(search) => setParams({ search })}
           placeholder="Search name or LGD code"
         />
-        {!deletedView && (
-          <Select
-            className="w-40"
-            placeholder="All statuses"
-            options={[
-              { value: 'active', label: 'Active' },
-              { value: 'inactive', label: 'Inactive' },
-            ]}
-            value={params.filters.status}
-            onChange={(e) => setParams({ filters: { status: e.target.value } })}
-          />
-        )}
-        <ResetFiltersButton active={list.hasFilters(['show', 'parentId'])} onClick={() => list.clearFilters(['show', 'parentId'])} />
-        {can('locations:delete') && (
-          <div className="ml-auto">
-            <LiveDeletedToggle value={view} onChange={setView} liveLabel="Locations" />
-          </div>
-        )}
+        <Select
+          className="w-40"
+          placeholder="All statuses"
+          options={[
+            { value: 'active', label: 'Active' },
+            { value: 'inactive', label: 'Inactive' },
+          ]}
+          value={params.filters.status}
+          onChange={(e) => setParams({ filters: { status: e.target.value } })}
+        />
+        <ResetFiltersButton active={list.hasFilters(['parentId'])} onClick={() => list.clearFilters(['parentId'])} />
       </div>
 
       <DataTable
@@ -324,8 +294,7 @@ function LocationsTreeView({ tabs }: { tabs: ReactNode }) {
         message={
           deleting && (
             <>
-              Delete {LEVEL_LABEL[deleting.level]} <strong>{deleting.name}</strong>? You can restore it from the Deleted list. If it is in
-              use, deactivate it instead.
+              Delete {LEVEL_LABEL[deleting.level]} <strong>{deleting.name}</strong>? If it is in use, deactivate it instead.
             </>
           )
         }
@@ -334,25 +303,6 @@ function LocationsTreeView({ tabs }: { tabs: ReactNode }) {
           toast.success(`${deleting!.name} deleted`);
           reload();
           current.reload();
-        }}
-      />
-      <ConfirmDialog
-        open={!!restoring}
-        onClose={() => setRestoring(null)}
-        title="Restore location"
-        confirmLabel="Restore"
-        tone="primary"
-        message={
-          restoring && (
-            <>
-              Restore {LEVEL_LABEL[restoring.level]} <strong>{restoring.name}</strong>? It comes back inactive.
-            </>
-          )
-        }
-        onConfirm={async () => {
-          await locationsApi.restore(restoring!.id);
-          toast.success(`${restoring!.name} restored (inactive)`);
-          reload();
         }}
       />
     </>

@@ -462,6 +462,7 @@ export function TicketDetailModal({
             <Section title="Assignment and status">
               <div className="space-y-3">
                 <Select
+                  searchable
                   label="Assigned to"
                   className="max-w-sm"
                   placeholder="Unassigned"

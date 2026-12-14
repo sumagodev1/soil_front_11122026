@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ApiError } from '@/api/errors';
 import type { ReportExport, ReportOptions, ReportResult, ReportTypeInfo } from '@/api/reports.api';
+import { optionLabels } from '@/test/select';
 
 const registrations: ReportTypeInfo = {
   type: 'FARMER_REGISTRATIONS',
@@ -296,10 +297,10 @@ describe('<ReportScreen> filters', () => {
   it('renders option filters from reportsApi.options with inactive ones marked, and a non-required select with All', async () => {
     renderAt('/reports/farmer?type=PRODUCT_PRICES');
     const product = await screen.findByRole('combobox', { name: 'Product' });
-    await waitFor(() => expect(within(product).getByRole('option', { name: 'Retired mix (RM-09) (inactive)' })).toBeInTheDocument());
-    expect(within(product).getByRole('option', { name: 'Vedic Gold (VG-01)' })).toBeInTheDocument();
+    await waitFor(() => expect(optionLabels(product)).toContain('Retired mix (RM-09) (inactive)'));
+    expect(optionLabels(product)).toContain('Vedic Gold (VG-01)');
     const role = screen.getByRole('combobox', { name: 'Role' });
-    expect(within(role).getByRole('option', { name: 'Old role (inactive)' })).toBeInTheDocument();
+    expect(optionLabels(role)).toContain('Old role (inactive)');
     const status = screen.getByRole('combobox', { name: 'Status' });
     expect(status).toHaveValue('');
     expect(within(status).getByRole('option', { name: 'All' })).toBeInTheDocument();
@@ -413,19 +414,19 @@ describe('<ReportScreen> result', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Farmer', 'Amount', 'Share', 'Total time', 'From app', 'Status', 'Registered on', 'Last active']);
+    ).toEqual(['Sr. No.', 'Farmer', 'Amount', 'Share', 'Total time', 'From app', 'Status', 'Registered on', 'Last active']);
     const r1 = within(table).getByText('Ramesh Patil').closest('tr')!;
     const cells = within(r1)
       .getAllByRole('cell')
       .map((c) => c.textContent);
-    expect(cells.slice(0, 7)).toEqual(['Ramesh Patil', '₹1,234.50', '12.3%', '1h 5m', 'Yes', 'Active', '05 Dec 2026']);
-    expect(cells[7]).toMatch(/05 Dec 2026, 10:30\s?am/i);
+    expect(cells.slice(0, 8)).toEqual(['1', 'Ramesh Patil', '₹1,234.50', '12.3%', '1h 5m', 'Yes', 'Active', '05 Dec 2026']);
+    expect(cells[8]).toMatch(/05 Dec 2026, 10:30\s?am/i);
     const r2 = within(table).getByText('Suresh Jadhav').closest('tr')!;
     expect(
       within(r2)
         .getAllByRole('cell')
         .map((c) => c.textContent),
-    ).toEqual(['Suresh Jadhav', '—', '0.0%', '0h 0m', 'No', 'Inactive', '—', '—']);
+    ).toEqual(['2', 'Suresh Jadhav', '—', '0.0%', '0h 0m', 'No', 'Inactive', '—', '—']);
     expect(screen.getByText(/Period: 01 Dec 2026 – 11 Dec 2026/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Print \/ Save as PDF/ })).toBeEnabled();
   });
