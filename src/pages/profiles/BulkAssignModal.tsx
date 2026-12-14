@@ -237,6 +237,7 @@ export function BulkAssignModal({
         {errors.choice && <p className="text-xs text-red-600">{errors.choice}</p>}
         <TextArea
           label="Reason"
+          required
           rows={3}
           maxLength={500}
           value={reason}

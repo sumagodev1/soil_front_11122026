@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Pencil, Plus, Power, PowerOff, Trash2 } from 'lucide-react';
 import { toApiError } from '@/api/errors';
-import { LEVEL_LABEL, locationsApi, type Location, type LocationLevel, type LocationOption } from '@/api/locations.api';
+import { LEVEL_LABEL, locationsApi, type Location, type LocationLevel } from '@/api/locations.api';
 import { Alert } from '@/components/common/Alert';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
@@ -17,27 +17,23 @@ import { Select } from '@/components/common/Select';
 import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
 import { useCan } from '@/features/access/useCan';
-import { useAsync } from '@/hooks/useAsync';
 import { useListQuery } from '@/hooks/useListQuery';
+import {
+  FILTER_KEY,
+  PARENTS,
+  PLURAL,
+  deepest,
+  isRequired,
+  pathName,
+  pick,
+  upperChosen,
+  useChainOptions,
+  type Chain,
+  type MasterLevel,
+  type ParentLevel,
+} from './locationChain';
 
-/** The levels that get their own master screen, and the levels that can sit above them. */
-export type MasterLevel = Exclude<LocationLevel, 'STATE'>;
-type ParentLevel = Exclude<LocationLevel, 'VILLAGE'>;
-
-const PARENTS: Record<MasterLevel, ParentLevel[]> = {
-  DIVISION: ['STATE'],
-  DISTRICT: ['STATE', 'DIVISION'],
-  TALUKA: ['STATE', 'DIVISION', 'DISTRICT'],
-  VILLAGE: ['STATE', 'DIVISION', 'DISTRICT', 'TALUKA'],
-};
-
-const PLURAL: Record<LocationLevel, string> = {
-  STATE: 'States',
-  DIVISION: 'Divisions',
-  DISTRICT: 'Districts',
-  TALUKA: 'Talukas',
-  VILLAGE: 'Villages',
-};
+export type { MasterLevel } from './locationChain';
 
 const DESCRIPTION: Record<MasterLevel, string> = {
   DIVISION: 'Divisions group the Districts of a State. They are optional: a District may sit directly under its State.',
@@ -46,68 +42,8 @@ const DESCRIPTION: Record<MasterLevel, string> = {
   VILLAGE: 'Villages of each Taluka, with their LGD code and coordinates (used when weather for the farm pin is unavailable).',
 };
 
-/** URL filter key of each parent level. */
-const FILTER_KEY: Record<ParentLevel, string> = { STATE: 'stateId', DIVISION: 'divisionId', DISTRICT: 'districtId', TALUKA: 'talukaId' };
 const FILTERS = ['stateId', 'divisionId', 'districtId', 'talukaId', 'status'] as const;
-
-/** Chosen parent per level ('' / missing = none). */
-type Chain = Partial<Record<ParentLevel, string>>;
-
-/** Division is the only optional parent: a District may sit directly under its State. */
-const isRequired = (l: ParentLevel) => l !== 'DIVISION';
-const deepest = (chain: Chain, parents: ParentLevel[]) => [...parents].reverse().reduce<string>((found, l) => found || chain[l] || '', '');
-/** Clear every level below `level` after choosing it. */
-const pick = (chain: Chain, parents: ParentLevel[], level: ParentLevel, id: string): Chain => {
-  const i = parents.indexOf(level);
-  const next: Chain = { ...chain, [level]: id };
-  for (const l of parents.slice(i + 1)) next[l] = '';
-  return next;
-};
-const pathName = (l: Location, level: LocationLevel) => l.path?.find((p) => p.level === level)?.name;
 const NONE = <span className="text-slate-400">—</span>;
-
-/** Districts of a Division, or — with no Division — those directly under the State (plus, with `all`, those of its Divisions). */
-async function districtOptions(stateId: string, divisionId: string, all: boolean): Promise<LocationOption[]> {
-  if (divisionId) return locationsApi.options(divisionId, 'DISTRICT');
-  const direct = await locationsApi.options(stateId, 'DISTRICT');
-  if (!all) return direct;
-  const divisions = await locationsApi.options(stateId, 'DIVISION');
-  const nested = await Promise.all(divisions.map((d) => locationsApi.options(d.id, 'DISTRICT')));
-  return [...direct, ...nested.flat()].sort((a, b) => a.name.localeCompare(b.name));
-}
-
-/** Active options for each parent select, reloaded as the chain above changes. */
-function useChainOptions(chain: Chain, parents: ParentLevel[], enabled: boolean, allDistricts: boolean) {
-  const has = (l: ParentLevel) => enabled && parents.includes(l);
-  const state = chain.STATE ?? '';
-  const division = chain.DIVISION ?? '';
-  const district = chain.DISTRICT ?? '';
-  const none = () => Promise.resolve<LocationOption[]>([]);
-  const states = useAsync(() => locationsApi.options('root', 'STATE'), [], has('STATE'));
-  const divisions = useAsync(() => (state ? locationsApi.options(state, 'DIVISION') : none()), [state], has('DIVISION'));
-  const districts = useAsync(
-    () => (state ? districtOptions(state, division, allDistricts) : none()),
-    [state, division, allDistricts],
-    has('DISTRICT'),
-  );
-  const talukas = useAsync(() => (district ? locationsApi.options(district, 'TALUKA') : none()), [district], has('TALUKA'));
-  const error = states.error ?? divisions.error ?? districts.error ?? talukas.error;
-  return {
-    options: {
-      STATE: states.data ?? [],
-      DIVISION: state ? (divisions.data ?? []) : [],
-      DISTRICT: state ? (districts.data ?? []) : [],
-      TALUKA: district ? (talukas.data ?? []) : [],
-    } as Record<ParentLevel, LocationOption[]>,
-    error,
-  };
-}
-
-/** A select is usable once the level above it (ignoring the optional Division) is chosen. */
-function upperChosen(chain: Chain, parents: ParentLevel[], level: ParentLevel) {
-  const above = parents.slice(0, parents.indexOf(level)).filter(isRequired);
-  return above.every((l) => !!chain[l]);
-}
 
 /**
  * Master screen for one location level (Division / District / Taluka / Village): a flat, paged
@@ -125,7 +61,7 @@ export function LevelMasterPage({ level }: { level: MasterLevel }) {
       const ancestorId = String(talukaId || districtId || divisionId || stateId || '');
       return locationsApi.list({ ...rest, level, ...(ancestorId ? { ancestorId } : {}) }, signal);
     },
-    defaultSort: { sortBy: 'name', sortOrder: 'asc' },
+    defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
     defaultLimit: 20,
     filterKeys: FILTERS,
   });
@@ -287,7 +223,11 @@ export function LevelMasterPage({ level }: { level: MasterLevel }) {
         target={editing}
         prefillId={deepest(filterChain, parents)}
         onClose={() => setEditing(null)}
-        onSaved={reload}
+        onSaved={() => {
+          // A new location is the newest: back to page 1, where it is on top.
+          if (editing === 'new') setParams({ page: 1 });
+          reload();
+        }}
       />
       <ConfirmDialog
         open={!!deactivating}
@@ -485,7 +425,15 @@ function LevelFormModal({
             />
           ))}
         </div>
-        <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} maxLength={100} autoFocus />
+        <TextField
+          label="Name"
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          error={errors.name}
+          maxLength={100}
+          autoFocus
+        />
         <TextField
           label="LGD Code (optional)"
           value={code}

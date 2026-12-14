@@ -20,13 +20,15 @@ import { BulkPriceUploadModal } from './BulkPriceUploadModal';
 import { PriceHistoryModal, ProductFormModal, ProductPricesModal } from './ProductModals';
 
 const FILTERS = ['categoryId', 'status', 'pricing'] as const;
+/** Newest product first; the Product column can still be sorted by name. */
+const NEWEST = { sortBy: 'createdAt', sortOrder: 'desc' } as const;
 
 /** Products, pack sizes and prices (Admin Panel §7.6). Uses the RBAC permissions products:*. */
 export function ProductsPage() {
   const { can } = useCan();
   const list = useListQuery<Product>({
     fetcher: (q, signal) => productsApi.list(q, signal),
-    defaultSort: { sortBy: 'name', sortOrder: 'asc' },
+    defaultSort: NEWEST,
     defaultLimit: 20,
     filterKeys: FILTERS,
   });
@@ -38,6 +40,11 @@ export function ProductsPage() {
   const [toggling, setToggling] = useState<Product | null>(null);
   const [uploading, setUploading] = useState(false);
   const edit = can('products:edit');
+  /** After a create, show page 1 newest-first so the new product is the top row; an edit keeps the current view. */
+  const onSaved = () => {
+    if (editing === 'new') setParams({ page: 1, ...NEWEST });
+    reload();
+  };
 
   const columns = useMemo<Column<Product>[]>(
     () => [
@@ -189,7 +196,7 @@ export function ProductsPage() {
         }
       />
 
-      <ProductFormModal product={editing} categories={categories.data ?? []} onClose={() => setEditing(null)} onSaved={reload} />
+      <ProductFormModal product={editing} categories={categories.data ?? []} onClose={() => setEditing(null)} onSaved={onSaved} />
       <ProductPricesModal
         product={pricing}
         canEdit={edit}

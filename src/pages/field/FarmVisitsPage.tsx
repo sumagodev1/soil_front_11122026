@@ -273,7 +273,8 @@ function FarmerRequestsList({ options, onOpen }: { options: FarmVisitOptions | n
   const { can } = useCan();
   const list = useListQuery<FarmerVisitRequest>({
     fetcher: noRequestOnBadRange(farmerVisitRequestsApi.list),
-    defaultSort: { sortBy: 'visitDate', sortOrder: 'desc' },
+    // Newest request first (scheduledOn = when the farmer scheduled it).
+    defaultSort: { sortBy: 'scheduledOn', sortOrder: 'desc' },
     defaultLimit: 20,
     filterKeys: REQUEST_FILTERS,
   });

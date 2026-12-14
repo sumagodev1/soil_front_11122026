@@ -334,6 +334,88 @@ describe('<DashboardPage> view tabs', () => {
     expect(loginActivity).toHaveBeenCalledWith(30);
     expect(farmers).not.toHaveBeenCalled();
   });
+
+  it('shows the users-by-status donut and the roles / permissions splits with pre-filtered links', async () => {
+    stats.mockResolvedValue({
+      users: { total: 14, active: 12, inactive: 2, locked: 1, deleted: 0, newToday: 3 },
+      roles: { total: 4, active: 3, inactive: 1 },
+      permissions: { total: 120, active: 118, inactive: 2 },
+      modules: { total: 40 },
+      menus: { total: 50 },
+      sessions: { active: 3 },
+      logins: { today: { successful: 1, failed: 4 } },
+      timeZone: 'Asia/Kolkata',
+      generatedAt: '2026-12-11T06:00:00.000Z',
+    });
+    renderAt('/dashboard?view=overview');
+    const users = await screen.findByRole('region', { name: 'Users by status' });
+    await waitFor(() => expect(within(users).getAllByTestId('donut-slice')).toHaveLength(2));
+    expect(within(users).getByRole('img', { name: 'Users by status: 14 users' })).toBeInTheDocument();
+    expect(hrefOf(users, 'Active')).toBe('/users?status=active');
+    expect(hrefOf(users, 'Inactive')).toBe('/users?status=inactive');
+    expect(hrefOf(users, 'Locked now')).toBe('/users?status=locked');
+    expect(within(users).getByText('New today')).toBeInTheDocument();
+
+    const access = region('Roles & permissions');
+    expect(within(access).getAllByTestId('split-segment')).toHaveLength(4);
+    expect(hrefOf(access, 'Roles')).toBe('/roles');
+    expect(
+      within(access)
+        .getAllByText('Active')
+        .map((el) => el.closest('a')?.getAttribute('href')),
+    ).toEqual(['/roles?status=active', '/permissions?tab=list&status=active']);
+    expect(hrefOf(access, 'Modules')).toBe('/permissions?tab=modules');
+    expect(hrefOf(access, 'Menu items')).toBe('/permissions?tab=menus');
+
+    // KPI warnings stay visible.
+    expect(screen.getByText('1 locked')).toBeInTheDocument();
+    expect(screen.getByText('More failures than sign-ins')).toBeInTheDocument();
+  });
+
+  it('shows the Overview charts as plain text without the list permissions', async () => {
+    renderAt('/dashboard?view=overview', ['dashboard:view']);
+    const users = await screen.findByRole('region', { name: 'Users by status' });
+    await waitFor(() => expect(within(users).getAllByTestId('donut-legend')).toHaveLength(2));
+    expect(within(users).queryAllByRole('link')).toHaveLength(0);
+    expect(within(region('Roles & permissions')).queryAllByRole('link')).toHaveLength(0);
+    expect(within(screen.getByRole('group', { name: 'Key figures' })).queryAllByRole('link')).toHaveLength(0);
+    expect(screen.getByText('You need audit_logs:list to see recent activity.')).toBeInTheDocument();
+  });
+
+  it('puts the KPI warning before the sub-line text so truncation never hides it', async () => {
+    stats.mockResolvedValue({
+      users: { total: 14, active: 12, inactive: 2, locked: 2, deleted: 0, newToday: 1 },
+      roles: { total: 4, active: 4, inactive: 0 },
+      permissions: { total: 120, active: 120, inactive: 0 },
+      modules: { total: 40 },
+      menus: { total: 50 },
+      sessions: { active: 3 },
+      logins: { today: { successful: 2, failed: 2 } },
+      timeZone: 'Asia/Kolkata',
+      generatedAt: '2026-12-11T06:00:00.000Z',
+    });
+    renderAt('/dashboard?view=overview');
+    const locked = await screen.findByText('2 locked');
+    expect(locked.parentElement).toHaveTextContent(/^2 locked 12 active · 2 inactive$/);
+    expect(locked.parentElement).toHaveAttribute('title', '2 locked · 12 active · 2 inactive');
+    // Locked wins over "new today"; equal failures and sign-ins already count as failing.
+    expect(screen.queryByText('1 new today')).not.toBeInTheDocument();
+    expect(screen.getByText('More failures than sign-ins').parentElement).toHaveTextContent(
+      /^More failures than sign-ins 2 failed attempt\(s\)$/,
+    );
+  });
+
+  it('shows "—" in the tiles and a short message in the stats cards when the stats fail', async () => {
+    stats.mockRejectedValue(new ApiError(500, 'INTERNAL', 'Could not load the figures.'));
+    renderAt('/dashboard?view=overview');
+    expect(await screen.findByText('Could not load the figures.')).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Key figures' })).getAllByText('—')).toHaveLength(5);
+    expect(within(region('Users by status')).getByText('These figures could not be loaded.')).toBeInTheDocument();
+    expect(within(region('Roles & permissions')).getByText('These figures could not be loaded.')).toBeInTheDocument();
+    expect(screen.queryByTestId('donut-slice')).not.toBeInTheDocument();
+    // The sign-in chart loads on its own and is not affected.
+    expect(await screen.findByText('Sign-in activity')).toBeInTheDocument();
+  });
 });
 
 describe('Farmers view', () => {
@@ -366,7 +448,8 @@ describe('Farmers view', () => {
     expect(within(districts).getByText('Other districts')).toBeInTheDocument();
 
     const schedule = region('Activity compliance');
-    expect(within(schedule).getByRole('img', { name: /75\.0%/ })).toBeInTheDocument();
+    expect(within(schedule).getByText('Compliance').parentElement).toHaveTextContent('75.0%');
+    expect(hrefOf(schedule, 'Due in the period')).toBe('/profiles/schedule-monitoring?from=2026-12-01&to=2026-12-11');
     expect(hrefOf(schedule, 'Completed late')).toBe(
       '/profiles/schedule-monitoring?from=2026-12-01&to=2026-12-11&status=COMPLETED&completedLate=true',
     );
@@ -382,9 +465,10 @@ describe('Farmers view', () => {
     expect(hrefOf(tickets, 'Created in the period')).toBe(
       '/support/tickets?status=OPEN,IN_PROGRESS,RESOLVED,CLOSED&from=2026-12-01&to=2026-12-11',
     );
-    expect(hrefOf(region('Farmer visit requests'), 'Visited in the period')).toBe(
-      '/profiles/farmer-visit-requests?status=VISIT_DONE&from=2026-12-01&to=2026-12-11',
-    );
+    const visits = region('Farmer visit requests');
+    expect(hrefOf(visits, 'Visited')).toBe('/profiles/farmer-visit-requests?status=VISIT_DONE&from=2026-12-01&to=2026-12-11');
+    expect(hrefOf(visits, 'Not completed')).toBe('/profiles/farmer-visit-requests?status=NOT_COMPLETED&from=2026-12-01&to=2026-12-11');
+    expect(within(visits).getAllByTestId('split-segment')).toHaveLength(2);
     expect(hrefOf(region('Dealer enquiries'), 'In progress')).toBe('/monitoring/dealer-enquiries?status=NEW,UNDER_REVIEW,CONTACTED');
     expect(hrefOf(region('Crop results'), 'Submitted in the period')).toBe('/monitoring/crop-results?from=2026-12-01&to=2026-12-11');
     expect(hrefOf(region('Pending education'), 'Mandatory items')).toBe('/content/farmer-education');
@@ -394,6 +478,43 @@ describe('Farmers view', () => {
     expect(top).toHaveTextContent('42 visits · 2h 05m');
     expect(hrefOf(top, 'View ranking')).toBe('/monitoring/farmer-ranking?period=custom&from=2026-12-01&to=2026-12-11');
     expect(screen.getAllByTestId('trend-bar')).toHaveLength(3);
+  });
+
+  it('shows status donuts with linked legends and the KPI sub-lines', async () => {
+    renderAt();
+    const card = await screen.findByRole('region', { name: 'Farmers' });
+    // Farmers by status: active / inactive, total in the centre.
+    expect(within(card).getByRole('img', { name: 'Farmers by status: 120 farmers' })).toBeInTheDocument();
+    expect(within(card).getAllByTestId('donut-slice')).toHaveLength(2);
+    const legend = within(card).getAllByTestId('donut-legend');
+    expect(legend[0]).toHaveTextContent('Active100');
+    expect(legend[1]).toHaveTextContent('Inactive20');
+
+    // Activity compliance: completed / upcoming / missed add up to the activities due (the total in the centre); the
+    // compliance % (another base) is a figure, not the centre, so slice shares and the table total stay consistent.
+    const schedule = region('Activity compliance');
+    expect(within(schedule).getByRole('img', { name: 'Activities due in the period by status: 50 due' })).toBeInTheDocument();
+    expect(within(schedule).getAllByTestId('donut-slice')).toHaveLength(3);
+    expect(
+      within(schedule)
+        .getAllByTestId('donut-legend')
+        .map((l) => l.textContent),
+    ).toEqual(['Completed3060%', 'Upcoming1020%', 'Missed1020%']);
+    expect(hrefOf(schedule, 'Completed')).toBe('/profiles/schedule-monitoring?from=2026-12-01&to=2026-12-11&status=COMPLETED');
+
+    // Support tickets: open / in progress now.
+    const tickets = region('Support tickets');
+    expect(within(tickets).getByRole('img', { name: 'Open tickets by status: 7 open' })).toBeInTheDocument();
+    expect(hrefOf(tickets, 'Open')).toBe('/support/tickets?status=OPEN');
+    expect(hrefOf(tickets, 'In progress')).toBe('/support/tickets?status=IN_PROGRESS');
+
+    // Rankings use ranked bars.
+    expect(within(region('Top farmers by app usage')).getByText('FRM-000001')).toBeInTheDocument();
+
+    const kpis = screen.getByRole('group', { name: 'Key figures' });
+    expect(kpis).toHaveTextContent('100 active · 20 inactive');
+    expect(kpis).toHaveTextContent('5 open · 2 in progress');
+    expect(kpis).toHaveTextContent('In the period · 75.0% compliance');
   });
 
   it('hides null widgets and the KPIs that depend on them', async () => {
@@ -521,9 +642,12 @@ describe('Distributors view', () => {
     await waitFor(() => expect(distributors).toHaveBeenLastCalledWith({ from: '2026-12-01', to: '2026-12-11', tierId: 't1' }));
     await waitFor(() => expect(map).toHaveBeenLastCalledWith({ tierId: 't1' }));
 
-    await waitFor(() =>
-      expect(hrefOf(region('Product orders'), 'Orders')).toBe('/commerce/orders?tab=all&from=2026-12-01&to=2026-12-11&tierId=t1'),
-    );
+    const kpis = screen.getByRole('group', { name: 'Key figures' });
+    await waitFor(() => expect(hrefOf(kpis, 'Orders')).toBe('/commerce/orders?tab=all&from=2026-12-01&to=2026-12-11&tierId=t1'));
+    expect(hrefOf(kpis, 'Distributors')).toBe('/profiles/distributors?tierId=t1');
+    expect(hrefOf(kpis, 'Farmer sales')).toBe('/commerce/invoices?type=FSI&from=2026-12-01&to=2026-12-11&tierId=t1');
+    expect(hrefOf(kpis, 'Payments received')).toBe('/commerce/payments?from=2026-12-01&to=2026-12-11');
+    expect(kpis).toHaveTextContent('₹12,500.50 order value');
     const orders = region('Product orders');
     expect(hrefOf(orders, 'Accepted')).toBe('/commerce/orders?tab=all&from=2026-12-01&to=2026-12-11&status=ACCEPTED&tierId=t1');
     expect(hrefOf(orders, 'Orders to process (SCT Vedic)')).toBe('/commerce/orders?tab=company');
@@ -534,9 +658,8 @@ describe('Distributors view', () => {
     expect(hrefOf(network, 'Suspended')).toBe('/profiles/distributors?status=SUSPENDED&tierId=t1');
     expect(hrefOf(region('Verification and activation'), 'Profile change requests')).toBe('/profiles/distributor-verification?tab=changes');
 
-    const sales = region('Sales trend (farmer sales)');
-    expect(screen.getAllByTestId('sales-bar')).toHaveLength(6);
-    expect(hrefOf(sales, 'Outside Area')).toBe(
+    expect(within(region('Sales trend (farmer sales)')).getAllByTestId('sales-bar')).toHaveLength(6);
+    expect(hrefOf(region('Farmer sales by area'), 'Outside Area')).toBe(
       '/commerce/invoices?type=FSI&from=2026-12-01&to=2026-12-11&areaResult=OUTSIDE_AREA&tierId=t1',
     );
     expect(hrefOf(region('Invoices'), 'Cancelled since')).toBe(
@@ -588,6 +711,67 @@ describe('Distributors view', () => {
     expect(screen.queryByRole('region', { name: 'Distributor network (role-wise)' })).not.toBeInTheDocument();
     expect(map).not.toHaveBeenCalled();
     expect(tierList).not.toHaveBeenCalled();
+    // Only the Orders KPI is left (the others depend on hidden widgets).
+    const kpis = screen.getByRole('group', { name: 'Key figures' });
+    expect(within(kpis).getAllByRole('link')).toHaveLength(1);
+    expect(within(kpis).queryByText('Distributors')).not.toBeInTheDocument();
+  });
+
+  it('draws part-to-whole widgets as donuts with value + share legends, ranks and splits', async () => {
+    renderAt('/dashboard?view=distributors');
+    const network = await screen.findByRole('region', { name: 'Distributor network (role-wise)' });
+    // Network by status: Active 3, Pending activation 1, Suspended 1 (Deactivated 0 → no slice), total in the centre.
+    expect(within(network).getAllByTestId('donut-slice')).toHaveLength(3);
+    expect(within(network).getByRole('img', { name: 'Distributors by status: 5 distributors' })).toBeInTheDocument();
+    const active = within(network)
+      .getAllByTestId('donut-legend')
+      .find((li) => li.textContent?.startsWith('Active'))!;
+    expect(active).toHaveTextContent('Active360%');
+    expect(hrefOf(network, 'Active')).toBe('/profiles/distributors?status=ACTIVE');
+
+    const orders = region('Product orders');
+    expect(within(orders).getAllByTestId('donut-slice')).toHaveLength(5);
+    expect(within(orders).getByRole('img', { name: 'Product orders by status: 9 orders' })).toBeInTheDocument();
+
+    const area = region('Farmer sales by area');
+    expect(within(area).getAllByTestId('donut-slice')).toHaveLength(3);
+    expect(within(area).getByRole('img', { name: 'Farmer sales by area: 14 sales' })).toBeInTheDocument();
+
+    const invoices = region('Invoices');
+    expect(
+      within(invoices)
+        .getAllByTestId('donut-legend')
+        .map((li) => li.textContent),
+    ).toEqual(['Product order invoices422%', 'Farmer sales invoices1478%']);
+    expect(hrefOf(invoices, 'Product order invoices')).toBe('/commerce/invoices?type=POI&from=2026-12-01&to=2026-12-11');
+
+    // One payment mode → one full ring; the centre carries the compact total.
+    const payments = region('Payments');
+    expect(within(payments).getAllByTestId('donut-slice')).toHaveLength(1);
+    expect(within(payments).getByRole('img', { name: /^Payments by mode: ₹5/ })).toBeInTheDocument();
+    // Legend: mode with its payment count, the amount and the share of the amount.
+    expect(within(payments).getByTestId('donut-legend')).toHaveTextContent('Online – UPI4 payments₹4,000.00100%');
+
+    const tasks = region('Distributor tasks');
+    expect(within(tasks).getAllByTestId('donut-slice')).toHaveLength(4);
+    expect(within(tasks).getByRole('img', { name: 'Distributor tasks by status: 13 tasks' })).toBeInTheDocument();
+    expect(hrefOf(tasks, 'Cancelled')).toBeNull();
+
+    expect(within(region('Area alerts')).getByRole('img', { name: 'New area alerts by type: 3 new' })).toBeInTheDocument();
+    const meetings = region('Distributor meetings');
+    expect(within(meetings).getByRole('img', { name: 'Last meeting participation: 10 invited' })).toBeInTheDocument();
+    expect(meetings).toHaveTextContent('Joined770%');
+
+    // Small "now" splits as one 100% bar; rankings as ranked bars.
+    expect(within(region('Products')).getAllByTestId('split-segment')).toHaveLength(2);
+    expect(hrefOf(region('Products'), 'Inactive')).toBe('/catalogue/products?status=inactive');
+    expect(within(region('Distributor queries')).getAllByTestId('split-segment')).toHaveLength(2);
+    expect(hrefOf(region('Distributor queries'), 'Open')).toBe('/support/distributor-queries?status=OPEN');
+    expect(region('Farmers linked to distributors')).toHaveTextContent('Patil Agro');
+
+    // The map legend: one entry per role with its pin count.
+    const legend = await screen.findByRole('list', { name: 'Map legend' });
+    expect(legend).toHaveTextContent('Super Stockist1');
   });
 });
 
@@ -602,9 +786,18 @@ describe('Officers view', () => {
     expect(hrefOf(tasks, 'Completed late')).toBe('/field/officer-tasks?from=2026-12-11&to=2026-12-11&status=COMPLETED_LATE');
     const officersCard = region('Officers');
     expect(hrefOf(officersCard, 'Suspended')).toBe('/profiles/officers?status=SUSPENDED');
-    expect(hrefOf(officersCard, 'Field Officer')).toBe('/profiles/officers?designationId=des1');
-    expect(hrefOf(officersCard, 'No designation')).toBeNull();
-    expect(hrefOf(region('Task completion reports'), 'Awaiting review')).toBe('/field/officer-task-reports?reviewStatus=NOT_REVIEWED');
+    const designations = region('Officers by designation');
+    expect(hrefOf(designations, 'Field Officer')).toBe('/profiles/officers?designationId=des1');
+    expect(hrefOf(designations, 'No designation')).toBeNull();
+    const kpis = screen.getByRole('group', { name: 'Key figures' });
+    expect(hrefOf(kpis, 'Active officers')).toBe('/profiles/officers?status=ACTIVE');
+    expect(hrefOf(kpis, 'Tasks today')).toBe('/field/officer-tasks?from=2026-12-11&to=2026-12-11');
+    expect(hrefOf(kpis, 'Visits in the period')).toBe('/field/officer-visits?from=2026-12-07&to=2026-12-11');
+    expect(hrefOf(kpis, 'Task reports')).toBe('/field/officer-task-reports?reviewStatus=NOT_REVIEWED');
+    expect(kpis).toHaveTextContent('Task reports5Completion reports to review');
+    expect(hrefOf(kpis, 'Critical farmers')).toBe('/field/critical-farmers?priority=CRITICAL');
+    expect(kpis).toHaveTextContent('Tasks today11');
+    expect(kpis).toHaveTextContent('1 overdue · 5 completed');
     const visits = region('Officer visits');
     expect(hrefOf(visits, 'Visits today')).toBe('/field/officer-visits?from=2026-12-11&to=2026-12-11');
     expect(hrefOf(visits, 'Location mismatch')).toBe('/field/officer-visits?from=2026-12-07&to=2026-12-11&locationFlag=LOCATION_MISMATCH');
@@ -613,9 +806,7 @@ describe('Officers view', () => {
     expect(hrefOf(region('Critical farmers'), 'Follow-up pending')).toBe(
       '/field/critical-farmers?priority=HIGH,CRITICAL&followUpStatus=PENDING',
     );
-    expect(hrefOf(region('Officer–distributor mapping'), 'Distributors without an officer')).toBe(
-      '/field/officer-distributor-mapping?mapped=unmapped',
-    );
+    expect(hrefOf(region('Officer–distributor mapping'), 'Without an officer')).toBe('/field/officer-distributor-mapping?mapped=unmapped');
     expect(hrefOf(region('Weekly distributor reports'), 'Clarification required')).toBe(
       '/field/weekly-reports?status=CLARIFICATION_REQUIRED',
     );
@@ -631,5 +822,46 @@ describe('Officers view', () => {
     await screen.findByRole('region', { name: "Today's tasks" });
     expect(screen.queryByRole('region', { name: 'Recent recognitions' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Critical farmers' })).not.toBeInTheDocument();
+    const kpis = screen.getByRole('group', { name: 'Key figures' });
+    expect(within(kpis).queryByText('Critical farmers')).not.toBeInTheDocument();
+    expect(within(kpis).getByText('Active officers')).toBeInTheDocument();
+  });
+
+  it('draws the part-to-whole widgets as donuts with status-labelled legends', async () => {
+    renderAt('/dashboard?view=officers');
+    const tasks = await screen.findByRole('region', { name: "Today's tasks" });
+    expect(within(tasks).getByRole('img', { name: "Today's tasks: 11 tasks today" })).toBeInTheDocument();
+    expect(within(tasks).getAllByTestId('donut-slice')).toHaveLength(5);
+    expect(
+      within(tasks)
+        .getAllByTestId('donut-legend')
+        .map((l) => l.textContent),
+    ).toEqual(['Pending327%', 'In progress218%', 'Completed436%', 'Completed late19.1%', 'Overdue19.1%']);
+    expect(within(region('Officers')).getByRole('img', { name: 'Officers by status: 9 officers' })).toBeInTheDocument();
+    expect(
+      within(region('Officers'))
+        .getAllByTestId('donut-legend')
+        .map((l) => l.textContent),
+    ).toEqual(['Active778%', 'Suspended111%', 'Deactivated111%']);
+    expect(within(region('Officers by designation')).getAllByTestId('donut-slice')).toHaveLength(2);
+    const critical = region('Critical farmers');
+    expect(within(critical).getByRole('img', { name: 'Critical farmers by priority: 7 farmers' })).toBeInTheDocument();
+    expect(hrefOf(critical, 'High')).toBe('/field/critical-farmers?priority=HIGH');
+    const mapping = region('Officer–distributor mapping');
+    expect(within(mapping).getByRole('img', { name: 'Distributors by officer mapping: 24 distributors' })).toBeInTheDocument();
+    expect(hrefOf(mapping, 'With an officer')).toBe('/field/officer-distributor-mapping?mapped=mapped');
+  });
+
+  it('says so when there are no tasks today, and links nothing the user may not open', async () => {
+    officers.mockResolvedValue({
+      ...officerData,
+      tasksToday: { pending: 0, inProgress: 0, completed: 0, completedLate: 0, overdue: 0 },
+    });
+    renderAt('/dashboard?view=officers', ['officer_tasks:list', 'officers:list']);
+    const tasks = await screen.findByRole('region', { name: "Today's tasks" });
+    expect(tasks).toHaveTextContent('No officer tasks today.');
+    expect(within(tasks).queryAllByTestId('donut-slice')).toHaveLength(0);
+    expect(hrefOf(region('Officers'), 'Suspended')).toBe('/profiles/officers?status=SUSPENDED');
+    expect(hrefOf(screen.getByRole('group', { name: 'Key figures' }), 'Critical farmers')).toBeNull();
   });
 });

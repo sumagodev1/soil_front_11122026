@@ -152,6 +152,16 @@ describe('MeetingsPage', () => {
     expect(screen.getByText('Missing on the server: ZOOM_ACCOUNT_ID, ZOOM_SDK_SECRET')).toBeInTheDocument();
   });
 
+  it('real Zoom without the Meeting SDK keys shows the join-by-link note', async () => {
+    cfg.mockResolvedValue({
+      zoom: { mode: 'ZOOM', configured: true, missing: [] as string[], sdkConfigured: false, sdkMissing: ['ZOOM_SDK_KEY', 'ZOOM_SDK_SECRET'] },
+    } as unknown as MeetingsConfig);
+    renderAt();
+    expect(await screen.findByText(/In-app join is off: the mobile apps open the meeting/)).toBeInTheDocument();
+    expect(screen.getByText(/Add ZOOM_SDK_KEY, ZOOM_SDK_SECRET on the server/)).toBeInTheDocument();
+    expect(screen.queryByText(/Zoom not configured/)).not.toBeInTheDocument();
+  });
+
   it('switches to distributor meetings (?app=distributor) with joined / audience counts', async () => {
     const router = renderAt('/engagement/meetings?status=LIVE');
     await screen.findByText('Sugarcane nutrition');

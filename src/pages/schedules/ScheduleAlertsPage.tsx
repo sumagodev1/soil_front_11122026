@@ -63,7 +63,7 @@ export function ScheduleAlertsPage() {
       badRange(q.from as string | undefined, q.to as string | undefined)
         ? Promise.resolve({ data: [] })
         : scheduleAlertsApi.list({ status: DEFAULT_ALERT_STATUS, ...q }, signal),
-    defaultSort: { sortBy: 'createdAt', sortOrder: 'asc' },
+    defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
     defaultLimit: 20,
     filterKeys: FILTERS,
   });

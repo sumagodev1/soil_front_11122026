@@ -11,6 +11,7 @@ import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
 import { useAsync } from '@/hooks/useAsync';
 import { cn } from '@/lib/cn';
+import { REQUIRED_MARK } from '@/lib/requiredMark';
 import { failure, FailureAlert, type Failure } from '@/pages/profiles/farmer/farmerParts';
 import { counter, lengthError } from './officerVisitParts';
 import { istToday } from './taskParts';
@@ -203,6 +204,7 @@ export function AssignVisitModal({ open, officerId: presetOfficer, farmerId, enq
           <div>
             <Select
               label="Officer"
+              required
               placeholder={officers.loading ? 'Loading officers…' : 'Choose an active officer'}
               options={officerOptions}
               value={officerId}
@@ -218,7 +220,7 @@ export function AssignVisitModal({ open, officerId: presetOfficer, farmerId, enq
         )}
 
         <fieldset className="space-y-2">
-          <legend className="mb-1 text-sm font-medium text-slate-700">Visit to</legend>
+          <legend className={cn('mb-1 text-sm font-medium text-slate-700', !presetTarget && REQUIRED_MARK)}>Visit to</legend>
           {presetTarget ? (
             <p className="text-sm text-slate-800">
               {presetLabel ?? (presetTarget.type === 'FARMER' ? 'The selected farmer' : 'The selected enquiry')}
@@ -326,6 +328,7 @@ export function AssignVisitModal({ open, officerId: presetOfficer, farmerId, enq
 
         <TextField
           label="Due date"
+          required
           type="date"
           min={today}
           value={dueDate}
@@ -334,6 +337,7 @@ export function AssignVisitModal({ open, officerId: presetOfficer, farmerId, enq
         />
         <TextArea
           label="Instructions"
+          required
           rows={4}
           maxLength={INSTRUCTIONS_MAX}
           value={instructions}

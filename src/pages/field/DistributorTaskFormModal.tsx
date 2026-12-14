@@ -258,6 +258,7 @@ export function DistributorTaskFormModal({ open, task, onClose, onSaved }: Distr
 
         <TextField
           label="Title"
+          required
           value={draft.title}
           maxLength={TITLE_MAX}
           onChange={(e) => set('title', e.target.value, 'title')}
@@ -266,6 +267,7 @@ export function DistributorTaskFormModal({ open, task, onClose, onSaved }: Distr
         />
         <Select
           label="Task type"
+          required
           placeholder={options.loading ? 'Loading…' : 'Choose a task type'}
           options={typeOptions}
           value={draft.taskTypeId}
@@ -274,6 +276,7 @@ export function DistributorTaskFormModal({ open, task, onClose, onSaved }: Distr
         />
         <TextArea
           label="Instructions"
+          required
           rows={4}
           value={draft.instructions}
           maxLength={TEXT_MAX}
@@ -326,6 +329,7 @@ export function DistributorTaskFormModal({ open, task, onClose, onSaved }: Distr
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField
             label="Due date and time"
+            required
             type="datetime-local"
             value={draft.due}
             onChange={(e) => set('due', e.target.value, 'dueAt')}

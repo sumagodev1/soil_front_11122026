@@ -86,7 +86,8 @@ export interface BulkAssignResult {
 }
 
 export type AssignmentKind = 'OFFICER' | 'DISTRIBUTOR';
-export type AssignmentSource = 'CREATE' | 'EDIT' | 'REASSIGN' | 'BULK_ASSIGN' | 'OFFICER_DEACTIVATION' | 'RESTORE' | 'OTHER';
+/** FARMER_APP: the farmer changed their own Officer / Distributor in the Farmer App (changedBy is then the farmer's login). */
+export type AssignmentSource = 'CREATE' | 'EDIT' | 'REASSIGN' | 'BULK_ASSIGN' | 'OFFICER_DEACTIVATION' | 'RESTORE' | 'OTHER' | 'FARMER_APP';
 export interface AssignmentChange {
   id: string;
   kind: AssignmentKind;

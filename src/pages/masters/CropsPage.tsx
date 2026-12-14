@@ -27,7 +27,8 @@ export function CropsPage() {
   const { can } = useCan();
   const edit = can('crops:edit');
   const [search, setSearch] = useState('');
-  const crops = useAsync(() => cropsApi.list(search ? { search } : {}), [search]);
+  // Newest first here; pickers elsewhere keep the crop order.
+  const crops = useAsync(() => cropsApi.list({ sort: 'newest', ...(search ? { search } : {}) }), [search]);
   const [selectedId, setSelectedId] = useState('');
   const [editing, setEditing] = useState<Editing | null>(null);
   const selected = crops.data?.find((c) => c.id === selectedId) ?? crops.data?.[0] ?? null;
@@ -84,7 +85,8 @@ export function CropsPage() {
                 )}
               </div>
               <ItemTable
-                rows={selected.varieties}
+                // Newest first: a variety is numbered in the order it was added (pickers keep that order).
+                rows={[...selected.varieties].reverse()}
                 extra={() => null}
                 canEdit={edit}
                 onEdit={(v) => setEditing({ kind: 'variety', crop: selected, item: v })}
@@ -326,7 +328,7 @@ function EditModal({
     >
       <form id="crop-form" onSubmit={onSubmit} noValidate className="space-y-4">
         {error && <Alert tone="error">{error}</Alert>}
-        <TextField label="Name (English)" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
+        <TextField label="Name (English)" required value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField label="Marathi (optional)" value={mr} onChange={(e) => setMr(e.target.value)} maxLength={60} />
           <TextField label="Hindi (optional)" value={hi} onChange={(e) => setHi(e.target.value)} maxLength={60} />
@@ -335,12 +337,13 @@ function EditModal({
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
               label="From day"
+              required
               inputMode="numeric"
               value={startDay}
               onChange={(e) => setStartDay(e.target.value)}
               hint="Days since plantation"
             />
-            <TextField label="To day" inputMode="numeric" value={endDay} onChange={(e) => setEndDay(e.target.value)} />
+            <TextField label="To day" required inputMode="numeric" value={endDay} onChange={(e) => setEndDay(e.target.value)} />
           </div>
         )}
         {editing?.kind === 'crop' && (

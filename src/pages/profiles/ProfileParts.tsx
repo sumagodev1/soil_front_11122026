@@ -23,6 +23,8 @@ import { Select } from '@/components/common/Select';
 import { TextArea } from '@/components/common/TextArea';
 import { toast } from '@/components/feedback/toast';
 import { useAsync } from '@/hooks/useAsync';
+import { cn } from '@/lib/cn';
+import { REQUIRED_MARK } from '@/lib/requiredMark';
 
 /** Shared pieces of the Officer, Distributor and Farmer screens. */
 
@@ -172,7 +174,9 @@ export function StatusActionModal({
       <form id="status-form" onSubmit={onSubmit} noValidate className="space-y-4">
         {error && <Alert tone="error">{error}</Alert>}
         <p className="text-sm text-slate-600">{action?.message}</p>
-        {action?.reason && <TextArea label="Reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />}
+        {action?.reason && (
+          <TextArea label="Reason" required rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+        )}
       </form>
     </Modal>
   );
@@ -346,6 +350,7 @@ export function AreaListPicker({
   onChange,
   error,
   hint,
+  required,
 }: {
   label: string;
   level: LocationLevel;
@@ -353,10 +358,12 @@ export function AreaListPicker({
   onChange: (v: AreaRef[]) => void;
   error?: string;
   hint?: string;
+  /** Mandatory: a red "*" after the label (the form keeps its own check). */
+  required?: boolean;
 }) {
   return (
     <fieldset>
-      <legend className="mb-1.5 block text-sm font-medium text-slate-700">{label}</legend>
+      <legend className={cn('mb-1.5 block text-sm font-medium text-slate-700', required && REQUIRED_MARK)}>{label}</legend>
       <div className="mb-2 flex min-h-9 flex-wrap gap-1.5 rounded-lg border border-dashed border-slate-300 p-1.5">
         {value.length === 0 && <span className="px-1.5 py-1 text-sm text-slate-400">None chosen</span>}
         {value.map((a) => (

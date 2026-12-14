@@ -39,7 +39,9 @@ import { useCan } from '@/features/access/useCan';
 import { useAsync } from '@/hooks/useAsync';
 import { useListQuery } from '@/hooks/useListQuery';
 import { EducationModal } from '@/pages/content/ContentDialogs';
+import { cn } from '@/lib/cn';
 import { formatDateTime } from '@/lib/format';
+import { REQUIRED_MARK } from '@/lib/requiredMark';
 import {
   cleanMobile,
   LinkedUserCell,
@@ -136,6 +138,11 @@ export function FarmersPage() {
   }
 
   const [editing, setEditing] = useState<Farmer | 'new' | null>(null);
+  /** After a create: back to page 1 in the default (newest first) order, so the new record shows at the top. */
+  const showNewest = () => {
+    setParams({ page: 1, sortBy: 'createdAt', sortOrder: 'desc' });
+    reload();
+  };
   const [linking, setLinking] = useState<Farmer | null>(null);
   const [acting, setActing] = useState<{ f: Farmer; action: StatusAction } | null>(null);
   const [deleting, setDeleting] = useState<Farmer | null>(null);
@@ -418,7 +425,7 @@ export function FarmersPage() {
         }
       />
 
-      <FarmerFormModal farmer={editing} onClose={() => setEditing(null)} onSaved={reload} />
+      <FarmerFormModal farmer={editing} onClose={() => setEditing(null)} onSaved={editing === 'new' ? showNewest : reload} />
       <EducationModal app="farmer" profile={education} onClose={() => setEducation(null)} />
       <LinkUserModal
         open={!!linking}
@@ -732,6 +739,7 @@ function FarmerFormModal({ farmer, onClose, onSaved }: { farmer: Farmer | 'new' 
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             label="First name"
+            required
             value={firstName}
             onChange={(e) => setFirstName(e.target.value)}
             error={errors.firstName}
@@ -740,6 +748,7 @@ function FarmerFormModal({ farmer, onClose, onSaved }: { farmer: Farmer | 'new' 
           <TextField label="Last name (optional)" value={lastName} onChange={(e) => setLastName(e.target.value)} maxLength={100} />
           <TextField
             label="Mobile"
+            required
             inputMode="tel"
             value={mobile}
             onChange={(e) => setMobile(e.target.value)}
@@ -756,7 +765,7 @@ function FarmerFormModal({ farmer, onClose, onSaved }: { farmer: Farmer | 'new' 
           />
         </div>
         <fieldset>
-          <legend className="mb-1.5 block text-sm font-medium text-slate-700">Village</legend>
+          <legend className={cn('mb-1.5 block text-sm font-medium text-slate-700', REQUIRED_MARK)}>Village</legend>
           {village && !changingVillage ? (
             <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
               <span className="inline-flex items-center gap-2 text-sm text-slate-800">

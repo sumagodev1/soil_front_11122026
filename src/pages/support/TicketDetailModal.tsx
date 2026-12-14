@@ -432,6 +432,7 @@ export function TicketDetailModal({
                   <>
                     <TextArea
                       label={mode === 'reply' ? 'Reply' : 'Internal note'}
+                      required
                       rows={3}
                       maxLength={MESSAGE_MAX}
                       value={body}
@@ -492,6 +493,7 @@ export function TicketDetailModal({
                   <form className="space-y-2" onSubmit={confirmStatus} noValidate>
                     <TextArea
                       label={target === 'RESOLVED' ? 'Resolution note' : 'Reason for closing'}
+                      required
                       rows={3}
                       maxLength={NOTE_MAX}
                       value={note}

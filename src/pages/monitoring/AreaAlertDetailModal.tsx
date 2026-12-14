@@ -254,6 +254,7 @@ export function AreaAlertDetailModal({ alertId, onClose, onChanged }: AreaAlertD
                     <Select
                       className="w-48"
                       label="Review status"
+                      required
                       options={REVIEW_OPTIONS}
                       value={status}
                       onChange={(e) => setStatus(e.target.value as AreaAlertReviewStatus)}

@@ -29,6 +29,8 @@ import {
   TaskSourceBadge,
 } from './taskParts';
 
+/** Default list order: the most recently created task first. */
+const NEWEST_FIRST = { sortBy: 'createdAt', sortOrder: 'desc' } as const;
 const FILTERS = ['status', 'officerId', 'designationId', 'source', 'priorityId', 'categoryId', 'late', 'from', 'to', 'batchId'] as const;
 
 /** Count chips: Pending / In Progress / Overdue filter the list by status; the other two are figures only. */
@@ -63,7 +65,7 @@ export function OfficerTasksPage() {
     // An inverted date range is shown as a field error; no request is sent (the server would answer 422).
     fetcher: (q, signal) =>
       badRange(q.from as string | undefined, q.to as string | undefined) ? Promise.resolve({ data: [] }) : officerTasksApi.list(q, signal),
-    defaultSort: { sortBy: 'endAt', sortOrder: 'desc' },
+    defaultSort: NEWEST_FIRST,
     defaultLimit: 20,
     filterKeys: FILTERS,
   });
@@ -83,6 +85,11 @@ export function OfficerTasksPage() {
   const changed = () => {
     reload();
     void counts.reload();
+  };
+  /** After Create Task: page 1 in the default newest-first order, so the new task is the top row. */
+  const created = () => {
+    setParams({ page: 1, ...NEWEST_FIRST });
+    changed();
   };
 
   const columns = useMemo<Column<AdminOfficerTask>[]>(() => {
@@ -300,7 +307,7 @@ export function OfficerTasksPage() {
       />
 
       <OfficerTaskDetailModal taskId={openId} onClose={close} onChanged={changed} />
-      <OfficerTaskFormModal open={creating} task={null} onClose={() => setCreating(false)} onSaved={changed} />
+      <OfficerTaskFormModal open={creating} task={null} onClose={() => setCreating(false)} onSaved={created} />
     </>
   );
 }

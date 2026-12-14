@@ -98,7 +98,7 @@ export const officerMappingApi = {
    * officer_distributor_map:list. Live distributors (scope applied). Query: page, limit, search (business / owner name,
    * code, mobile), officerId (mapped to this officer), mapped ('mapped' | 'unmapped'; omitted = all), tierId, locationId
    * (an assigned area overlaps it: Division / Block / Village), accountStatus (default ACTIVE; 'ALL' = every status),
-   * sortBy businessName | mappedAt (default businessName), sortOrder (default asc).
+   * sortBy createdAt | businessName | mappedAt (default createdAt: newest first), sortOrder (default desc).
    */
   list: (query: Query, signal?: AbortSignal) => api.get<MappingRow[]>('/officer-distributor-map', { params: query, signal }),
   /**

@@ -271,6 +271,7 @@ export function WeeklyReportDetailModal({ reportId, onClose, onChanged }: Weekly
                 <form className="space-y-2" onSubmit={askClarification} noValidate>
                   <TextArea
                     label="Clarification remarks"
+                    required
                     rows={3}
                     maxLength={REQUIRED_REMARKS_MAX}
                     value={remarks}

@@ -180,6 +180,7 @@ function TemplateModal({
         <Tabs items={LANGS.map((l) => ({ value: l, label: LANG_LABEL[l] }))} value={lang} onChange={setLang} />
         <TextField
           label={`Title (${LANG_LABEL[lang]})`}
+          required={lang === 'en'}
           value={title[lang] ?? ''}
           onChange={(e) => setTitle((v) => ({ ...v, [lang]: e.target.value }))}
           maxLength={200}
@@ -188,6 +189,7 @@ function TemplateModal({
         />
         <TextArea
           label={`Message (${LANG_LABEL[lang]})`}
+          required={lang === 'en'}
           rows={4}
           value={message[lang] ?? ''}
           onChange={(e) => setMessage((v) => ({ ...v, [lang]: e.target.value }))}

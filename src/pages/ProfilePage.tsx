@@ -163,6 +163,7 @@ function DetailsForm() {
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
           label="First name"
+          required
           value={firstName}
           maxLength={100}
           onChange={(e) => setFirstName(e.target.value)}
@@ -288,6 +289,7 @@ function PasswordForm() {
       )}
       <TextField
         label="Current password"
+        required
         type={type}
         value={current}
         onChange={(e) => setCurrent(e.target.value)}
@@ -296,6 +298,7 @@ function PasswordForm() {
       />
       <TextField
         label="New password"
+        required
         type={type}
         value={next}
         onChange={(e) => setNext(e.target.value)}
@@ -305,6 +308,7 @@ function PasswordForm() {
       <PasswordRules value={next} />
       <TextField
         label="Confirm new password"
+        required
         type={type}
         value={confirm}
         onChange={(e) => setConfirm(e.target.value)}

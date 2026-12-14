@@ -17,11 +17,11 @@ const acre: MasterValue = {
 const farms: Setting = {
   key: 'farms.maxPerFarmer',
   group: 'Farmer registration',
-  label: 'Max farms per farmer',
+  label: 'Max farms per farmer (0 = no limit)',
   type: 'int',
-  value: 10,
-  default: 10,
-  min: 1,
+  value: 0,
+  default: 0,
+  min: 0,
   max: 100,
   changed: false,
   updatedAt: null,
@@ -71,7 +71,7 @@ describe('<SettingsPage>', () => {
   it('saves a changed setting with a reason, inside the allowed range', async () => {
     const user = userEvent.setup();
     renderPage(<SettingsPage />);
-    const field = await screen.findByLabelText('Max farms per farmer');
+    const field = await screen.findByLabelText('Max farms per farmer (0 = no limit)');
     await user.clear(field);
     await user.type(field, '500');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();

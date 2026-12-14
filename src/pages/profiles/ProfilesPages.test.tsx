@@ -149,11 +149,14 @@ const distributorOptionsMock = vi.mocked(distributorsApi.options);
 const { FarmersPage } = await import('./FarmersPage');
 const { DistributorHierarchyPage } = await import('./DistributorHierarchyPage');
 
-function renderPage(page: React.ReactElement) {
-  const router = createMemoryRouter([
-    { path: '/', element: page },
-    { path: '/profiles/farmers/:id', element: <p>Farmer record page</p> },
-  ]);
+function renderPage(page: React.ReactElement, url = '/') {
+  const router = createMemoryRouter(
+    [
+      { path: '/', element: page },
+      { path: '/profiles/farmers/:id', element: <p>Farmer record page</p> },
+    ],
+    { initialEntries: [url] },
+  );
   render(<RouterProvider router={router} />);
   return router;
 }
@@ -248,6 +251,28 @@ describe('<FarmersPage>', () => {
         farmAddress: 'Gat 12, Wagholi',
       }),
     );
+  });
+
+  it('after adding a farmer, reloads page 1 newest first so the new farmer shows at the top', async () => {
+    const user = userEvent.setup();
+    renderPage(<FarmersPage />, '/?page=2&sortBy=firstName&sortOrder=asc');
+    await screen.findByText('Ganesh Jadhav');
+    expect(lastFarmerQuery()).toMatchObject({ page: 2, sortBy: 'firstName', sortOrder: 'asc' });
+    await user.click(screen.getByRole('button', { name: /New farmer/ }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('First name'), 'Ganesh');
+    await user.type(within(dialog).getByLabelText('Mobile'), '9876500002');
+    await user.selectOptions(await within(dialog).findByLabelText('State'), 's1');
+    await user.selectOptions(await within(dialog).findByLabelText('District'), 'di1');
+    await user.selectOptions(await within(dialog).findByLabelText('Taluka'), 'ta1');
+    await user.selectOptions(await within(dialog).findByLabelText('Village'), 'v1');
+    const before = listFarmers.mock.calls.length;
+    await user.click(screen.getByRole('button', { name: 'Add farmer' }));
+    expect(createFarmer).toHaveBeenCalled();
+    await vi.waitFor(() => {
+      expect(listFarmers.mock.calls.length).toBeGreaterThan(before);
+      expect(lastFarmerQuery()).toMatchObject({ page: 1, sortBy: 'createdAt', sortOrder: 'desc' });
+    });
   });
 
   it('edits only the record fields that changed, after loading the full record', async () => {

@@ -44,6 +44,23 @@ export interface LocationOption {
   code: string | null;
 }
 
+export interface CreatePathInput {
+  state: string;
+  division?: string | null;
+  district: string;
+  taluka: string;
+  village: string;
+  villageCode?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export interface CreatePathResult {
+  village: Location;
+  /** Which parent levels did not exist and were created. */
+  created: { state: boolean; division: boolean; district: boolean; taluka: boolean };
+}
+
 const one = <T>(p: Promise<{ data: T }>) => p.then((r) => r.data);
 type Query = Record<string, string | number>;
 
@@ -62,6 +79,12 @@ export const locationsApi = {
     latitude?: number | null;
     longitude?: number | null;
   }) => one(api.post<Location>('/locations', input)),
+  /**
+   * Adds one Village with its whole path, by NAME (same rules as one Excel import row): each
+   * level is matched case-insensitively under the one above and created when missing.
+   * No Division = the District sits directly under the State.
+   */
+  createPath: (input: CreatePathInput) => one(api.post<CreatePathResult>('/locations/path', input)),
   update: (id: string, input: { name?: string; code?: string | null; latitude?: number | null; longitude?: number | null }) =>
     one(api.put<Location>(`/locations/${id}`, input)),
   setStatus: (id: string, isActive: boolean) =>

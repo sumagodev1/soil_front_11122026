@@ -186,7 +186,7 @@ describe('<CriticalFarmersPage>', () => {
     renderAt();
     const row = (await screen.findByText('Ganesh Pawar')).closest('tr')!;
     expect(api.list).toHaveBeenCalledWith(
-      expect.objectContaining({ sortBy: 'lastActivityAt', sortOrder: 'desc', page: 1, limit: 20 }),
+      expect.objectContaining({ sortBy: 'markedAt', sortOrder: 'desc', page: 1, limit: 20 }),
       expect.anything(),
     );
     expect(lastQuery()).not.toHaveProperty('priority');
@@ -229,7 +229,7 @@ describe('<CriticalFarmersPage>', () => {
         followUpStatus: 'RESOLVED',
         officerId: 'o1',
         from: '2026-12-01',
-        sortBy: 'lastActivityAt',
+        sortBy: 'markedAt',
       }),
       'csv',
     );

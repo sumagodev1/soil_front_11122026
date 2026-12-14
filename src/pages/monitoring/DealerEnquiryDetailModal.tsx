@@ -199,6 +199,7 @@ export function DealerEnquiryDetailModal({ enquiryId, onClose, onChanged }: Deal
                     {final && <p className="text-sm text-slate-600">{FINAL_STATUS_NOTE}</p>}
                     <Select
                       label="Status"
+                      required
                       className="max-w-xs"
                       options={statusOptions}
                       value={status}

@@ -494,6 +494,19 @@ describe('<ReportScreen> downloads', () => {
     await waitFor(() => expect(listExports).toHaveBeenCalledTimes(2));
   });
 
+  it('a new export takes My downloads back to page 1, where it is on top', async () => {
+    const user = userEvent.setup();
+    listExports.mockResolvedValue({ data: [exp()], meta: { page: 1, limit: 10, total: 15, totalPages: 2 } });
+    doExport.mockResolvedValue(exp({ id: 'e2', status: 'QUEUED', rowCount: null, fileName: null, expiresAt: null, format: 'csv' }));
+    renderAt();
+    const panel = await screen.findByRole('region', { name: 'My downloads' });
+    await user.click(await within(panel).findByRole('button', { name: 'Next page' }));
+    await waitFor(() => expect(listExports).toHaveBeenLastCalledWith({ app: 'farmer', page: 2, limit: 10 }, expect.anything()));
+    await user.click(screen.getByRole('button', { name: /Download CSV/ }));
+    await waitFor(() => expect(toastInfo).toHaveBeenCalledWith(BACKGROUND_EXPORT_MESSAGE));
+    await waitFor(() => expect(listExports).toHaveBeenLastCalledWith({ app: 'farmer', page: 1, limit: 10 }, expect.anything()));
+  });
+
   it('shows export errors as a toast', async () => {
     const user = userEvent.setup();
     doExport.mockRejectedValue(new ApiError(422, 'VALIDATION_ERROR', 'There is nothing to export for these filters.'));

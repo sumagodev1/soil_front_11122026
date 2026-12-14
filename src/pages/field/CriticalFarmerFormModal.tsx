@@ -177,6 +177,7 @@ export function CriticalFarmerFormModal({ open, current, farmerId, onClose, onSa
         )}
         <Select
           label="Priority"
+          required
           placeholder={changing ? undefined : 'Choose a priority'}
           options={priorities.map((p) => ({ value: p, label: PRIORITY_LABEL[p] }))}
           value={priority}
@@ -186,6 +187,7 @@ export function CriticalFarmerFormModal({ open, current, farmerId, onClose, onSa
         {statusHint && <Alert tone="info">{statusHint}</Alert>}
         <TextArea
           label={reasonRequired ? 'Reason' : 'Reason (optional)'}
+          required={reasonRequired}
           rows={3}
           maxLength={PRIORITY_REASON_MAX}
           value={reason}

@@ -279,6 +279,7 @@ export function EnquiryDetailModal({ enquiryId, onClose, onChanged }: EnquiryDet
                   <form className="space-y-2" onSubmit={closeEnquiry} noValidate>
                     <TextArea
                       label="Closing remarks"
+                      required
                       rows={3}
                       maxLength={CLOSING_REMARKS_MAX}
                       value={remarks}

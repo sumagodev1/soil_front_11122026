@@ -17,6 +17,8 @@ import { TextArea } from '@/components/common/TextArea';
 import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
 import { useAsync } from '@/hooks/useAsync';
+import { cn } from '@/lib/cn';
+import { REQUIRED_MARK } from '@/lib/requiredMark';
 import { failure, FailureAlert, type Failure } from '@/pages/profiles/farmer/farmerParts';
 import { counter, lengthError } from './officerVisitParts';
 import { AnnouncementCard } from './recognitionParts';
@@ -237,6 +239,7 @@ export function RecognitionFormModal({ open, onClose, onSent }: RecognitionFormM
           <form id="recognition-form" className="space-y-4" onSubmit={showPreview} noValidate>
             <Select
               label="Category"
+              required
               options={RECOGNITION_CATEGORIES.map((c) => ({ value: c, label: RECOGNITION_CATEGORY_LABEL[c] }))}
               value={category}
               error={errors.category}
@@ -245,6 +248,7 @@ export function RecognitionFormModal({ open, onClose, onSent }: RecognitionFormM
             <div>
               <Select
                 label="Recognised officer"
+                required
                 placeholder={officers.loading ? 'Loading officers…' : 'Choose an active officer'}
                 options={officerOptions}
                 value={officerId}
@@ -255,6 +259,7 @@ export function RecognitionFormModal({ open, onClose, onSent }: RecognitionFormM
             </div>
             <TextField
               label="Period"
+              required
               placeholder="e.g. November 2026"
               maxLength={RECOGNITION_PERIOD_MAX}
               value={period}
@@ -263,6 +268,7 @@ export function RecognitionFormModal({ open, onClose, onSent }: RecognitionFormM
             />
             <TextField
               label="Title"
+              required
               maxLength={RECOGNITION_TITLE_MAX}
               value={title}
               error={errors.title}
@@ -271,6 +277,7 @@ export function RecognitionFormModal({ open, onClose, onSent }: RecognitionFormM
             />
             <TextArea
               label="Message"
+              required
               rows={4}
               maxLength={RECOGNITION_MESSAGE_MAX}
               value={message}
@@ -289,7 +296,7 @@ export function RecognitionFormModal({ open, onClose, onSent }: RecognitionFormM
             />
 
             <fieldset className="space-y-2">
-              <legend className="mb-1 text-sm font-medium text-slate-700">Recipients</legend>
+              <legend className={cn('mb-1 text-sm font-medium text-slate-700', REQUIRED_MARK)}>Recipients</legend>
               <div className="flex flex-wrap gap-4 text-sm">
                 <label className="flex items-center gap-1.5">
                   <input type="radio" name="recipients" checked={mode === 'ALL'} onChange={() => setMode('ALL')} />

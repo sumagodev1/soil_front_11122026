@@ -164,7 +164,15 @@ export function NotificationsPage() {
           )
         }
       />
-      <SendNotificationModal open={sending} onClose={() => setSending(false)} onSent={reload} />
+      <SendNotificationModal
+        open={sending}
+        onClose={() => setSending(false)}
+        onSent={() => {
+          // The new message is the newest: back to page 1, where it is on top.
+          setParams({ page: 1 });
+          reload();
+        }}
+      />
       <CampaignDetailModal target={viewing} onClose={() => setViewing(null)} onChanged={reload} />
     </>
   );

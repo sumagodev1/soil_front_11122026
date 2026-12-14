@@ -90,7 +90,8 @@ function ContentList({ slug, creating, onCreatingDone }: { slug: ContentSlug; cr
   const view = can(`${cfg.module}:view`);
   const list = useListQuery<ContentItem>({
     fetcher: (q, signal) => contentApi.list(slug, q, signal),
-    defaultSort: { sortBy: 'sequence', sortOrder: 'asc' },
+    // Newest first; the Order column (sortBy=sequence asc) shows the app order, where items can be moved.
+    defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
     defaultLimit: 20,
     filterKeys: FILTERS,
     syncUrl: false,
@@ -118,25 +119,25 @@ function ContentList({ slug, creating, onCreatingDone }: { slug: ContentSlug; cr
   const cropName = (id: string | null) => crops.data?.find((c) => c.id === id)?.name ?? '';
   const columns = useMemo<Column<ContentItem>[]>(
     () => [
-      ...(ordered && approve
-        ? [
-            {
-              key: 'order',
-              header: <span className="sr-only">Order</span>,
-              className: 'w-16',
-              cell: (r: ContentItem) => (
-                <div className="flex gap-0.5">
-                  <Button variant="ghost" className="px-1" aria-label={`Move ${r.title.en} up`} onClick={() => move(r, -1)}>
-                    <ArrowUp className="size-4" />
-                  </Button>
-                  <Button variant="ghost" className="px-1" aria-label={`Move ${r.title.en} down`} onClick={() => move(r, 1)}>
-                    <ArrowDown className="size-4" />
-                  </Button>
-                </div>
-              ),
-            },
-          ]
-        : []),
+      {
+        key: 'order',
+        header: 'Order',
+        sortKey: 'sequence',
+        className: 'w-16',
+        cell: (r: ContentItem) =>
+          ordered && approve ? (
+            <div className="flex gap-0.5">
+              <Button variant="ghost" className="px-1" aria-label={`Move ${r.title.en} up`} onClick={() => move(r, -1)}>
+                <ArrowUp className="size-4" />
+              </Button>
+              <Button variant="ghost" className="px-1" aria-label={`Move ${r.title.en} down`} onClick={() => move(r, 1)}>
+                <ArrowDown className="size-4" />
+              </Button>
+            </div>
+          ) : (
+            <span className="text-sm text-slate-500 tabular-nums">{r.sequence}</span>
+          ),
+      },
       {
         key: 'title',
         header: slug === 'faqs' ? 'Question' : 'Title',
@@ -305,7 +306,12 @@ function ContentList({ slug, creating, onCreatingDone }: { slug: ContentSlug; cr
           setEditing(null);
           onCreatingDone();
         }}
-        onSaved={(i) => (creating ? reload() : updateRow((x) => x.id === i.id, i))}
+        onSaved={(i) => {
+          if (!creating) return updateRow((x) => x.id === i.id, i);
+          // A new item is the newest: back to page 1, where it is on top.
+          setParams({ page: 1 });
+          reload();
+        }}
       />
       <WorkflowModal
         slug={slug}

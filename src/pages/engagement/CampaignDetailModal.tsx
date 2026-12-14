@@ -114,7 +114,14 @@ export function CampaignDetailModal({
             </div>
           )}
           {cancelling ? (
-            <TextArea label="Reason for cancelling" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+            <TextArea
+              label="Reason for cancelling"
+              required
+              rows={2}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              maxLength={500}
+            />
           ) : (
             c.recipients.length > 0 && (
               <div>

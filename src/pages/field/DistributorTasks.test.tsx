@@ -214,7 +214,7 @@ describe('<DistributorTasksPage>', () => {
     renderAt();
     const row = (await screen.findByText('Visit Wagholi farmers')).closest('tr')!;
     expect(api.list).toHaveBeenCalledWith(
-      expect.objectContaining({ sortBy: 'dueAt', sortOrder: 'desc', page: 1, limit: 20 }),
+      expect.objectContaining({ sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 20 }),
       expect.anything(),
     );
     expect(within(row).getByText('Farmer Visit')).toBeInTheDocument();

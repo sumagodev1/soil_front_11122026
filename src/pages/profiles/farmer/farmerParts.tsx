@@ -18,6 +18,7 @@ export const SOURCE_LABEL: Record<AssignmentSource, string> = {
   OFFICER_DEACTIVATION: 'Officer deactivated',
   RESTORE: 'Restored',
   OTHER: 'Other',
+  FARMER_APP: 'Farmer App',
 };
 
 export const DOCUMENT_LABEL: Record<DocumentType, string> = {

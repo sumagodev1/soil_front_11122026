@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { RotateCcw } from 'lucide-react';
+import { RotateCcw, type LucideIcon } from 'lucide-react';
 import type { DashboardPeriod, TrendPoint } from '@/api/dashboard.api';
 import { Alert } from '@/components/common/Alert';
 import { Button } from '@/components/common/Button';
 import { useCan } from '@/features/access/useCan';
 import { cn } from '@/lib/cn';
+import { ACCENT, ColumnChart, DonutChart, RankedBars } from '@/components/charts/Charts';
 
 /**
  * Shared pieces of the SCT dashboard views (build step 20, Admin Panel §5 / DA01 / A01): cards, figures, status
- * chips, hand-made charts (no chart library), the period filter bar, number / money / date formatting and the
+ * chips, charts from the shared chart kit (components/charts/Charts.tsx), the period filter bar, number / money / date formatting and the
  * permission-aware link builder every clickable figure uses.
  */
 
@@ -259,19 +260,45 @@ export function FigureGrid({ children, cols = 3 }: { children: ReactNode; cols?:
   );
 }
 
-/** A KPI tile (the Farmers view's top row). */
-export function KpiTile({ label, value, to, tone = 'green' }: { label: string; value: ReactNode; to?: string; tone?: 'green' | 'orange' }) {
+/** A KPI tile (the top row of every view): icon, label, big number, optional sub-line. */
+export function KpiTile({
+  label,
+  value,
+  to,
+  tone = 'green',
+  icon: Icon,
+  sub,
+}: {
+  label: string;
+  value: ReactNode;
+  to?: string;
+  tone?: 'green' | 'orange' | 'blue' | 'red';
+  icon?: LucideIcon;
+  sub?: ReactNode;
+}) {
+  const TONE = {
+    green: { bar: 'from-brand-400 to-brand-500', icon: 'bg-brand-50 text-brand-700' },
+    orange: { bar: 'from-accent-400 to-accent-500', icon: 'bg-accent-50 text-accent-700' },
+    blue: { bar: 'from-sky-400 to-sky-500', icon: 'bg-sky-50 text-sky-700' },
+    red: { bar: 'from-red-400 to-red-500', icon: 'bg-red-50 text-red-700' },
+  }[tone];
   const body = (
     <>
-      <span
-        className={cn(
-          'absolute inset-x-0 top-0 h-1 bg-linear-to-r',
-          tone === 'green' ? 'from-brand-400 to-brand-500' : 'from-accent-400 to-accent-500',
+      <span className={cn('absolute inset-x-0 top-0 h-1 bg-linear-to-r', TONE.bar)} aria-hidden />
+      <span className="flex items-start justify-between gap-3">
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-medium text-slate-600">{label}</span>
+          <span className="mt-1 block text-3xl font-semibold tracking-tight text-slate-900">
+            {typeof value === 'number' ? fmt(value) : value}
+          </span>
+        </span>
+        {Icon && (
+          <span className={cn('grid size-10 shrink-0 place-items-center rounded-xl', TONE.icon)} aria-hidden>
+            <Icon className="size-5" />
+          </span>
         )}
-        aria-hidden
-      />
-      <span className="block text-sm font-medium text-slate-600">{label}</span>
-      <span className="mt-1 block text-3xl font-semibold text-slate-900">{typeof value === 'number' ? fmt(value) : value}</span>
+      </span>
+      {sub && <span className="mt-1 block truncate text-xs text-slate-500">{sub}</span>}
     </>
   );
   const cls = 'relative block overflow-hidden rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200';
@@ -323,6 +350,8 @@ export function StatusChips({ items }: { items: { status: ChipStatus; label: str
 }
 
 export interface BarRow {
+  /** Shown rank (ties share a rank); defaults to the position. */
+  rank?: number;
   key: string;
   label: ReactNode;
   value: number;
@@ -332,175 +361,67 @@ export interface BarRow {
   to?: string;
 }
 
-/** Horizontal bars (largest = full width); each label is a link when `to` is set. */
-export function BarList({ rows, empty = 'Nothing to show yet.' }: { rows: BarRow[]; empty?: string }) {
-  if (!rows.length) return <p className="text-sm text-slate-500">{empty}</p>;
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  return (
-    <ul className="space-y-2">
-      {rows.map((r) => (
-        <li key={r.key}>
-          <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="min-w-0 truncate">
-              {r.to ? (
-                <Link to={r.to} className="font-medium text-brand-700 hover:underline">
-                  {r.label}
-                </Link>
-              ) : (
-                <span className="text-slate-700">{r.label}</span>
-              )}
-              {r.sub && <span className="ml-1.5 text-xs text-slate-500">{r.sub}</span>}
-            </span>
-            <span className="shrink-0 font-semibold text-slate-900 tabular-nums">{r.display ?? fmt(r.value)}</span>
-          </div>
-          <div className="mt-1 h-1.5 rounded-full bg-slate-100" aria-hidden>
-            <div className="h-1.5 rounded-full bg-brand-500" style={{ width: `${(r.value / max) * 100}%` }} />
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
+/** Horizontal ranked bars (largest = full width); each label is a link when `to` is set. Kit: RankedBars. */
+export function BarList({ rows, empty = 'Nothing to show yet.', color }: { rows: BarRow[]; empty?: string; color?: string }) {
+  return <RankedBars rows={rows} empty={empty} color={color} />;
 }
 
-// ── Charts (hand-made) ──────────────────────────────────────────────────────────────────────────────────────────
+// ── Charts (the shared chart kit: components/charts/Charts.tsx) ─────────────────────────────────────────────────
 
-/** Registrations per day / month: one column per bucket (empty buckets included), first / middle / last labels. */
+/** Registrations per day / month: one column per bucket (empty buckets included), y-axis, tooltip, table view. */
 export function MiniBarChart({ points, bucket }: { points: TrendPoint[]; bucket: 'day' | 'month' }) {
-  const max = Math.max(0, ...points.map((p) => p.count));
-  const total = points.reduce((s, p) => s + p.count, 0);
-  const labelAt = new Set([0, Math.floor((points.length - 1) / 2), points.length - 1]);
   return (
-    <figure>
-      <div
-        className="flex h-32 items-end gap-0.5 border-b border-slate-200"
-        role="img"
-        aria-label={`Registrations per ${bucket}: ${fmt(total)} in total`}
-      >
-        {points.map((p) => (
-          <div
-            key={p.label}
-            className="flex-1 rounded-t bg-brand-500"
-            style={{ height: max ? `${Math.max(p.count ? 4 : 0, (p.count / max) * 100)}%` : 0 }}
-            title={`${bucket === 'month' ? shortBucket(p.label) : formatDay(p.label)}: ${fmt(p.count)}`}
-            data-testid="trend-bar"
-          />
-        ))}
-      </div>
-      <div className="mt-1 flex text-[11px] text-slate-500">
-        {points.map((p, i) => (
-          <span key={p.label} className="flex-1 text-center whitespace-nowrap">
-            {labelAt.has(i) ? shortBucket(p.label) : ''}
-          </span>
-        ))}
-      </div>
-      <figcaption className="sr-only">
-        <ul>
-          {points.map((p) => (
-            <li key={p.label}>
-              {p.label}: {p.count}
-            </li>
-          ))}
-        </ul>
-      </figcaption>
-    </figure>
+    <ColumnChart
+      title={`Registrations per ${bucket}`}
+      valueLabel="Registrations"
+      testId="trend-bar"
+      points={points.map((p) => ({
+        key: p.label,
+        label: shortBucket(p.label),
+        fullLabel: bucket === 'month' ? shortBucket(p.label) : formatDay(p.label),
+        value: p.count,
+      }))}
+    />
   );
 }
 
-/** A donut of parts (e.g. Activity Compliance: completed / upcoming / missed) with a centre text. */
+/** A donut of parts (e.g. Activity Compliance: completed / upcoming / missed) with a centre text. Kit: DonutChart. */
 export function Donut({
   parts,
   center,
   centerLabel,
 }: {
-  parts: { label: string; value: number; color: string }[];
+  parts: { label: string; value: number; color: string; to?: string }[];
   center: string;
   centerLabel: string;
 }) {
-  const total = parts.reduce((s, p) => s + p.value, 0);
-  const r = 40;
-  const c = 2 * Math.PI * r;
-  let offset = 0;
   return (
-    <div className="flex flex-wrap items-center gap-4">
-      <svg viewBox="0 0 100 100" className="size-28 shrink-0" role="img" aria-label={`${centerLabel} ${center}`}>
-        <circle cx="50" cy="50" r={r} fill="none" stroke="#e2e8f0" strokeWidth="14" />
-        {total > 0 &&
-          parts.map((p) => {
-            const len = (p.value / total) * c;
-            const el = (
-              <circle
-                key={p.label}
-                cx="50"
-                cy="50"
-                r={r}
-                fill="none"
-                stroke={p.color}
-                strokeWidth="14"
-                strokeDasharray={`${len} ${c - len}`}
-                strokeDashoffset={-offset}
-                transform="rotate(-90 50 50)"
-              />
-            );
-            offset += len;
-            return el;
-          })}
-        <text x="50" y="50" textAnchor="middle" dominantBaseline="central" className="fill-slate-900 text-[15px] font-semibold">
-          {center}
-        </text>
-      </svg>
-      <ul className="space-y-1 text-sm">
-        {parts.map((p) => (
-          <li key={p.label} className="flex items-center gap-2">
-            <span className="inline-block size-2.5 rounded-full" style={{ background: p.color }} aria-hidden />
-            <span className="text-slate-600">{p.label}</span>
-            <span className="font-semibold text-slate-900 tabular-nums">{fmt(p.value)}</span>
-          </li>
-        ))}
-        <li className="text-xs text-slate-500">{centerLabel}</li>
-      </ul>
-    </div>
+    <DonutChart
+      title={centerLabel}
+      centerValue={center}
+      centerLabel={centerLabel}
+      slices={parts.map((p) => ({ key: p.label, label: p.label, value: p.value, color: p.color, to: p.to }))}
+    />
   );
 }
 
-/** "Sales Trend (Farmer Sales)": 6 monthly value columns with the sale count above each. */
+/** "Sales Trend (Farmer Sales)": monthly sales value columns; the tooltip also gives the sales count. */
 export function SalesTrendChart({ trend }: { trend: { month: string; count: number; value: number }[] }) {
-  const max = Math.max(0, ...trend.map((t) => t.value));
   return (
-    <figure>
-      <div className="flex h-36 items-end gap-2 border-b border-slate-200" role="img" aria-label="Farmer sales per month">
-        {trend.map((t) => (
-          <div
-            key={t.month}
-            className="flex h-full flex-1 flex-col items-center justify-end"
-            title={`${shortBucket(t.month)}: ${money(t.value)}`}
-          >
-            <span className="mb-0.5 text-[11px] text-slate-600 tabular-nums">{fmt(t.count)}</span>
-            <div
-              className="w-full max-w-10 rounded-t bg-accent-500"
-              style={{ height: max ? `${Math.max(t.value ? 4 : 0, (t.value / max) * 80)}%` : 0 }}
-              data-testid="sales-bar"
-            />
-          </div>
-        ))}
-      </div>
-      <div className="mt-1 flex gap-2 text-[11px] text-slate-500">
-        {trend.map((t) => (
-          <span key={t.month} className="flex-1 text-center">
-            {shortBucket(t.month)}
-          </span>
-        ))}
-      </div>
-      <figcaption className="sr-only">
-        <ul>
-          {trend.map((t) => (
-            <li key={t.month}>
-              {t.month}: {t.count} sales, {money(t.value)}
-            </li>
-          ))}
-        </ul>
-      </figcaption>
-      <p className="mt-1 text-xs text-slate-500">Bars = sales value; number above = sales count.</p>
-    </figure>
+    <ColumnChart
+      title="Farmer sales per month"
+      valueLabel="Sales value"
+      color={ACCENT}
+      testId="sales-bar"
+      tickFormat={(v) => `₹${new Intl.NumberFormat('en-IN', { notation: 'compact' }).format(v)}`}
+      points={trend.map((t) => ({
+        key: t.month,
+        label: shortBucket(t.month),
+        value: t.value,
+        display: money(t.value),
+        note: `${fmt(t.count)} ${t.count === 1 ? 'sale' : 'sales'}`,
+      }))}
+    />
   );
 }
 

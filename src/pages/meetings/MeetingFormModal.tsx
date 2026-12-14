@@ -20,6 +20,7 @@ import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
 import { useAsync } from '@/hooks/useAsync';
 import { cn } from '@/lib/cn';
+import { REQUIRED_MARK } from '@/lib/requiredMark';
 import {
   audienceDraftOf,
   audienceError,
@@ -373,7 +374,7 @@ export function MeetingFormModal({ open, app: appProp, meeting, presetParticipan
           {formError && <Alert tone="error">{formError}</Alert>}
 
           <fieldset>
-            <legend className="mb-1.5 block text-sm font-medium text-slate-700">Type</legend>
+            <legend className={cn('mb-1.5 block text-sm font-medium text-slate-700', !editing && REQUIRED_MARK)}>Type</legend>
             <div className="flex flex-wrap gap-4">
               {(['GROUP', 'ONE_TO_ONE'] as MeetingType[]).map((t) => (
                 <label
@@ -398,6 +399,7 @@ export function MeetingFormModal({ open, app: appProp, meeting, presetParticipan
 
           <TextField
             label="Title"
+            required
             value={draft.title}
             maxLength={TITLE_MAX}
             onChange={(e) => set('title', e.target.value, 'title')}
@@ -417,6 +419,7 @@ export function MeetingFormModal({ open, app: appProp, meeting, presetParticipan
           <div className="grid gap-3 sm:grid-cols-3">
             <TextField
               label="Date"
+              required
               type="date"
               min={istToday()}
               value={draft.date}
@@ -425,6 +428,7 @@ export function MeetingFormModal({ open, app: appProp, meeting, presetParticipan
             />
             <TextField
               label="Start time (IST)"
+              required
               type="time"
               value={draft.startTime}
               onChange={(e) => set('startTime', e.target.value, 'startTime')}
@@ -433,6 +437,7 @@ export function MeetingFormModal({ open, app: appProp, meeting, presetParticipan
             {app === 'FARMER' ? (
               <Select
                 label="Duration"
+                required
                 options={durations.map((d) => ({ value: String(d), label: formatDuration(d) }))}
                 value={draft.duration}
                 onChange={(e) => set('duration', e.target.value, 'durationMinutes')}
@@ -441,6 +446,7 @@ export function MeetingFormModal({ open, app: appProp, meeting, presetParticipan
             ) : (
               <TextField
                 label="Duration (minutes)"
+                required
                 type="number"
                 inputMode="numeric"
                 min={cfg.distributor.minDurationMinutes}
@@ -456,6 +462,7 @@ export function MeetingFormModal({ open, app: appProp, meeting, presetParticipan
 
           <TextField
             label={app === 'FARMER' ? 'Host / speaker (optional)' : 'Host / speaker'}
+            required={app !== 'FARMER'}
             value={draft.hostName}
             maxLength={app === 'FARMER' ? cfg.farmer.hostMax : cfg.distributor.hostMax}
             onChange={(e) => set('hostName', e.target.value, 'hostName')}
@@ -466,6 +473,7 @@ export function MeetingFormModal({ open, app: appProp, meeting, presetParticipan
             <MeetingCandidatePicker
               app={app}
               label={app === 'FARMER' ? 'Farmer' : 'Distributor'}
+              required
               value={draft.participant}
               onChange={(c) => set('participant', c, 'audience')}
               error={errors.audience}

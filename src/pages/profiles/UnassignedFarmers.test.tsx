@@ -138,12 +138,12 @@ describe('<UnassignedFarmersPage>', () => {
     locationOptions.mockClear().mockImplementation(defaultLocations);
   });
 
-  it('lists farmers with their reasons, oldest first, and sends the filters', async () => {
+  it('lists farmers with their reasons, newest first, and sends the filters', async () => {
     const user = userEvent.setup();
     renderPage();
     expect(await screen.findByText('Ganesh Jadhav')).toBeInTheDocument();
     expect(unassigned).toHaveBeenCalledWith(
-      expect.objectContaining({ missing: 'any', sortBy: 'createdAt', sortOrder: 'asc', page: 1, limit: 20 }),
+      expect.objectContaining({ missing: 'any', sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 20 }),
       expect.anything(),
     );
     const row = screen.getByText('Ganesh Jadhav').closest('tr')!;

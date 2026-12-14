@@ -27,7 +27,7 @@ export function RepeatedComplaintsPage() {
       badRange(q.from as string | undefined, q.to as string | undefined)
         ? Promise.resolve({ data: [] })
         : supportTicketsApi.repeated(q, signal),
-    defaultSort: { sortBy: 'lastMessageAt', sortOrder: 'desc' },
+    defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
     defaultLimit: 20,
     filterKeys: FILTERS,
   });

@@ -251,6 +251,7 @@ export function DeactivateOfficerModal({ officer, onClose, onDone }: { officer: 
         </p>
         <Select
           label="Replacement officer"
+          required
           placeholder="Choose an active officer"
           options={(options.data ?? [])
             .filter((o) => o.id !== officer?.id)
@@ -271,7 +272,7 @@ export function DeactivateOfficerModal({ officer, onClose, onDone }: { officer: 
                 Add these Districts to the replacement officer first, or choose another officer.
               </Alert>
             )}
-            <TextArea label="Reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+            <TextArea label="Reason" required rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
           </>
         )}
       </form>

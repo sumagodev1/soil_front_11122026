@@ -223,6 +223,7 @@ function ResolveModal({ action, onClose, onDone }: { action: Action | null; onCl
           <>
             <TextField
               label="Village name"
+              required
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={100}
@@ -253,6 +254,7 @@ function ResolveModal({ action, onClose, onDone }: { action: Action | null; onCl
             <>
               <Select
                 label={`Villages in ${r?.taluka.name ?? 'the Taluka'}`}
+                required
                 placeholder={siblings.data?.length ? 'Choose the village' : 'No active villages here'}
                 options={(siblings.data ?? []).map((v) => ({ value: v.id, label: v.name }))}
                 value={villageId}
@@ -264,7 +266,7 @@ function ResolveModal({ action, onClose, onDone }: { action: Action | null; onCl
             </>
           ))}
         {kind === 'reject' && (
-          <TextArea label="Reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+          <TextArea label="Reason" required rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
         )}
       </form>
     </Modal>

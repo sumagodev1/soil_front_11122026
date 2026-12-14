@@ -292,6 +292,25 @@ describe('<FarmerDetailPage>', () => {
     expect(assignments).toHaveBeenCalledWith('f1');
   });
 
+  it('labels an Officer / Distributor change the farmer made in the Farmer App', async () => {
+    assignments.mockResolvedValue([
+      {
+        ...history[0],
+        id: 'a2',
+        kind: 'DISTRIBUTOR',
+        from: { id: 'd0', code: 'DST-000000', name: 'Old Agro' },
+        to: { id: 'd1', code: 'DST-000001', name: 'Green Agro' },
+        reason: null,
+        source: 'FARMER_APP',
+        changedBy: { id: 'u1', name: 'Ganesh Pawar' },
+      },
+    ]);
+    renderAt();
+    const hist = await screen.findByRole('region', { name: 'Assignment history' });
+    expect(await within(hist).findByText(/Farmer App · Ganesh Pawar/)).toBeInTheDocument();
+    expect(within(hist).queryByText(/FARMER_APP/)).not.toBeInTheDocument();
+  });
+
   it('reassigns with a reason and the record version, then reloads the history', async () => {
     const user = userEvent.setup();
     renderAt();

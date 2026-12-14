@@ -220,6 +220,7 @@ export function ReasonForm({
       {note && <p className="text-sm text-slate-600">{note}</p>}
       <TextArea
         label={label}
+        required
         rows={3}
         maxLength={REASON_MAX}
         value={text}

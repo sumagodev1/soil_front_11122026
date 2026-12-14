@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { ArchiveRestore, ChevronRight, FileUp, FolderOpen, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
 import { LocationImportModal } from './LocationImportModal';
+import { LocationsFlatView } from './LocationsFlatView';
 import { toApiError } from '@/api/errors';
 import { LEVEL_LABEL, locationsApi, type Location, type LocationDetail, type LocationLevel } from '@/api/locations.api';
 import { Alert } from '@/components/common/Alert';
@@ -18,6 +19,7 @@ import { RowActions } from '@/components/common/RowActions';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Select } from '@/components/common/Select';
 import { StatusToggle } from '@/components/common/StatusToggle';
+import { Tabs } from '@/components/common/Tabs';
 import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
 import { useCan } from '@/features/access/useCan';
@@ -35,11 +37,33 @@ const LEVEL_TONE: Record<LocationLevel, BadgeTone> = {
   VILLAGE: 'gray',
 };
 
+type LocationsTab = 'flat' | 'tree';
+
 /**
- * SCT location master. Browse one level at a time: States, then the Divisions/Districts of a
- * State, and so on down to Villages. Uses the RBAC permissions locations:*.
+ * SCT location master (RBAC permissions locations:*), in two views:
+ * - "All locations" (default): one row per Village with State | Division | District | Taluka |
+ *   Village | Village LGD Code | Latitude | Longitude, the same columns as the Excel import.
+ * - "Browse tree" (?view=tree): one level at a time, States down to Villages.
  */
 export function LocationsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab: LocationsTab = searchParams.get('view') === 'tree' ? 'tree' : 'flat';
+  const tabs = (
+    <Tabs<LocationsTab>
+      items={[
+        { value: 'flat', label: 'All locations' },
+        { value: 'tree', label: 'Browse tree' },
+      ]}
+      value={tab}
+      // Paging and filters belong to the view being left.
+      onChange={(v) => setSearchParams(v === 'tree' ? { view: 'tree' } : {})}
+    />
+  );
+  return tab === 'tree' ? <LocationsTreeView tabs={tabs} /> : <LocationsFlatView tabs={tabs} />;
+}
+
+/** Browse one level at a time: States, then the Divisions/Districts of a State, and so on down to Villages. */
+function LocationsTreeView({ tabs }: { tabs: ReactNode }) {
   const { can } = useCan();
   const [view, setView] = useLiveOrDeleted(can('locations:delete'));
   const deletedView = view === 'deleted';
@@ -187,6 +211,7 @@ export function LocationsPage() {
           )
         }
       />
+      {tabs}
 
       {/* Breadcrumb: where we are in the hierarchy. */}
       <nav aria-label="Location path" className="mb-4 flex flex-wrap items-center gap-1 text-sm">
@@ -217,7 +242,7 @@ export function LocationsPage() {
         <div className="mb-4">
           <Alert tone="error">
             {current.error}{' '}
-            <Link to="/masters/locations" className="font-medium underline">
+            <Link to="/masters/locations?view=tree" className="font-medium underline">
               Back to all States
             </Link>
           </Alert>
@@ -425,12 +450,21 @@ function LocationFormModal({
         {!editing && levels.length > 1 && (
           <Select
             label="Level"
+            required
             options={levels.map((l) => ({ value: l, label: LEVEL_LABEL[l] }))}
             value={level}
             onChange={(e) => setLevel(e.target.value as LocationLevel)}
           />
         )}
-        <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} maxLength={100} autoFocus />
+        <TextField
+          label="Name"
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          error={errors.name}
+          maxLength={100}
+          autoFocus
+        />
         <TextField
           label="LGD code (optional)"
           value={code}

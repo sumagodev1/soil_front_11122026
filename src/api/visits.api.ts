@@ -172,7 +172,7 @@ export type DistributorVisitRequestStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' 
 export interface DistributorVisitRequest {
   id: string;
   requester: TaskDistributorRef;
-  /** A senior on the requester's parent chain (keeps the original recipient after hierarchy changes). */
+  /** The requester's direct parent when the request was sent (keeps the original recipient after hierarchy changes). */
   recipient: TaskDistributorRef;
   /** Master `visit_request_purpose`. */
   purpose: NamedRef;
@@ -423,7 +423,7 @@ export const farmerVisitRequestsApi = {
   /**
    * farm_visits:list. Query: page, limit, search (farmer name / code / mobile, distributor name / code), distributorId,
    * tierId, locationId (farmer's village is in it: District / Taluka / Village), farmerId, status (comma list of
-   * FarmerVisitStatus), from / to (visit date), sortBy visitDate | scheduledOn (default visitDate), sortOrder (default desc).
+   * FarmerVisitStatus), from / to (visit date), sortBy visitDate | scheduledOn (default scheduledOn: newest first), sortOrder (default desc).
    */
   list: (query: Query, signal?: AbortSignal) => api.get<FarmerVisitRequest[]>('/farmer-visit-requests', { params: query, signal }),
   /** farm_visits:export — `farmer-visit-requests-YYYYMMDD.csv|xlsx`. */
@@ -477,7 +477,7 @@ export const assignedVisitsApi = {
   /**
    * officer_visits:list. Query: page, limit, search (farmer / enquiry name or mobile, officer name / code), officerId,
    * status (comma list of AssignedVisitStatus), targetType, from / to (due date), sortBy dueDate | assignedAt (default
-   * dueDate), sortOrder (default asc).
+   * assignedAt: newest first), sortOrder (default desc).
    */
   list: (query: Query, signal?: AbortSignal) => api.get<AssignedVisit[]>('/assigned-visits', { params: query, signal }),
   /** officer_visits:export — `assigned-visits-YYYYMMDD.csv|xlsx`. */

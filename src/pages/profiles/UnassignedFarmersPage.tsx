@@ -61,7 +61,7 @@ export function UnassignedFarmersPage() {
   const canFilterLocation = can('locations:list');
   const list = useListQuery<UnassignedFarmer>({
     fetcher: (q, signal) => farmerManagementApi.unassigned({ missing: 'any', ...q }, signal),
-    defaultSort: { sortBy: 'createdAt', sortOrder: 'asc' },
+    defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
     defaultLimit: 20,
     filterKeys: FILTERS,
   });

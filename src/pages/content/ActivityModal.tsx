@@ -149,6 +149,7 @@ export function ActivityModal({
             <TextField
               key={l.code}
               label={`Title (${l.label}${l.code === 'en' ? '' : ', optional'})`}
+              required={l.code === 'en'}
               value={title[l.code]}
               onChange={(e) => setTitle((t) => ({ ...t, [l.code]: e.target.value }))}
               maxLength={120}
@@ -160,6 +161,7 @@ export function ActivityModal({
             <TextArea
               key={l.code}
               label={`Instructions (${l.label}${l.code === 'en' ? '' : ', optional'})`}
+              required={l.code === 'en'}
               rows={4}
               value={instructions[l.code]}
               onChange={(e) => setInstructions((t) => ({ ...t, [l.code]: e.target.value }))}
@@ -170,6 +172,7 @@ export function ActivityModal({
         <div className="grid gap-3 sm:grid-cols-3">
           <TextField
             label="Day offset"
+            required
             inputMode="numeric"
             value={dayOffset}
             onChange={(e) => setDayOffset(e.target.value)}
@@ -193,6 +196,7 @@ export function ActivityModal({
               <TextField
                 className="w-56"
                 label={`Field ${i + 1} label`}
+                required
                 value={f.label}
                 onChange={(e) => setField(i, { label: e.target.value })}
                 maxLength={60}
@@ -200,6 +204,7 @@ export function ActivityModal({
               <Select
                 className="w-36"
                 label="Type"
+                required
                 options={[
                   { value: 'TEXT', label: 'Text' },
                   { value: 'NUMBER', label: 'Number' },
@@ -212,6 +217,7 @@ export function ActivityModal({
                 <TextField
                   className="w-64"
                   label="Options (comma-separated)"
+                  required
                   value={f.options}
                   onChange={(e) => setField(i, { options: e.target.value })}
                 />

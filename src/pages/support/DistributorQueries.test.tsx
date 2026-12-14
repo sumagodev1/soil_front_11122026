@@ -156,11 +156,11 @@ beforeEach(() => {
 });
 
 describe('<DistributorQueriesPage>', () => {
-  it('loads Open + Replied by latest message and shows the columns and counts', async () => {
+  it('loads Open + Replied, newest first, and shows the columns and counts', async () => {
     renderAt();
     const row = (await screen.findByText('QRY-20261210-0001')).closest('tr')!;
     expect(list).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'OPEN,REPLIED', sortBy: 'lastMessageAt', sortOrder: 'desc', page: 1, limit: 20 }),
+      expect.objectContaining({ status: 'OPEN,REPLIED', sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 20 }),
       expect.anything(),
     );
     expect(within(row).getByText('Wagholi Krushi')).toBeInTheDocument();

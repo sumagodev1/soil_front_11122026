@@ -30,6 +30,7 @@ import { toast } from '@/components/feedback/toast';
 import { useCan } from '@/features/access/useCan';
 import { useAsync } from '@/hooks/useAsync';
 import { cn } from '@/lib/cn';
+import { REQUIRED_MARK } from '@/lib/requiredMark';
 import { AreaListPicker } from '@/pages/profiles/ProfileParts';
 
 type Mode = Audience['mode'];
@@ -267,12 +268,13 @@ export function SendNotificationModal({ open, onClose, onSent }: { open: boolean
             {/* The Admin Panel inbox (ADMIN) only receives automatic notifications: never offered here. */}
             <Select
               label="Send to"
+              required
               options={CAMPAIGN_APPS.map((a) => ({ value: a, label: `${APP_LABEL[a]} app` }))}
               value={app}
               onChange={(e) => setApp(e.target.value as CampaignApp)}
             />
             <div>
-              <p className="mb-1.5 text-sm font-medium text-slate-700">Audience</p>
+              <p className={cn('mb-1.5 text-sm font-medium text-slate-700', REQUIRED_MARK)}>Audience</p>
               <div className="flex flex-wrap gap-1 rounded-xl bg-brand-50 p-1" role="group" aria-label="Audience">
                 {modes.map((m) => (
                   <button
@@ -417,6 +419,7 @@ export function SendNotificationModal({ open, onClose, onSent }: { open: boolean
 
           <TextField
             label="Title"
+            required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             maxLength={lim.title[1]}
@@ -424,6 +427,7 @@ export function SendNotificationModal({ open, onClose, onSent }: { open: boolean
           />
           <TextArea
             label="Message"
+            required
             rows={4}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
@@ -510,7 +514,9 @@ export function SendNotificationModal({ open, onClose, onSent }: { open: boolean
               <Switch checked={later} onChange={setLater} label="Send later" />
               <span className="text-sm text-slate-700">Send later</span>
             </div>
-            {later && <TextField label="Date and time" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />}
+            {later && (
+              <TextField label="Date and time" required type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+            )}
           </div>
         </form>
       )}

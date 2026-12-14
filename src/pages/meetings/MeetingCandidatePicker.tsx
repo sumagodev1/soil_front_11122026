@@ -5,6 +5,7 @@ import { meetingsApi, type MeetingApp, type MeetingCandidate } from '@/api/meeti
 import { Button } from '@/components/common/Button';
 import { Spinner } from '@/components/common/Spinner';
 import { cn } from '@/lib/cn';
+import { REQUIRED_MARK } from '@/lib/requiredMark';
 import { MEETING_APP_NOUN } from './meetingParts';
 
 /** Results per search; the rest is reached by typing more. */
@@ -31,8 +32,8 @@ export function CandidateLine({ c }: { c: MeetingCandidate }) {
  * login) by name, mobile or code, 300 ms after typing stops. Single mode (One-to-One) shows the chosen person
  * with a Change button; multiple mode (Selected audience) keeps chips of the chosen people.
  */
-export function MeetingCandidatePicker(props: { app: MeetingApp; label: string; error?: string } & (Single | Multi)) {
-  const { app, label, error } = props;
+export function MeetingCandidatePicker(props: { app: MeetingApp; label: string; error?: string; required?: boolean } & (Single | Multi)) {
+  const { app, label, error, required } = props;
   const noun = MEETING_APP_NOUN[app];
   const listId = useId();
   const errorId = useId();
@@ -87,7 +88,7 @@ export function MeetingCandidatePicker(props: { app: MeetingApp; label: string; 
 
   return (
     <fieldset aria-describedby={error ? errorId : undefined}>
-      <legend className="mb-1.5 block text-sm font-medium text-slate-700">{label}</legend>
+      <legend className={cn('mb-1.5 block text-sm font-medium text-slate-700', required && REQUIRED_MARK)}>{label}</legend>
 
       {!props.multiple && props.value && (
         <div className="flex items-start justify-between gap-3 rounded-lg border border-brand-200 bg-brand-50/50 p-3">

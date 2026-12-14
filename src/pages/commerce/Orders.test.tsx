@@ -199,11 +199,11 @@ beforeEach(() => {
 });
 
 describe('<OrdersPage>', () => {
-  it('opens on the "to process" tab: Company orders oldest first, the count badge, and the columns', async () => {
+  it('opens on the "to process" tab: Company orders newest first, the count badge, and the columns', async () => {
     renderAt();
     const row = (await screen.findByText('ORD-20261209-0001')).closest('tr')!;
     expect(list).toHaveBeenCalledWith(
-      expect.objectContaining({ tab: 'company', sortBy: 'orderDate', sortOrder: 'asc', page: 1, limit: 20 }),
+      expect.objectContaining({ tab: 'company', sortBy: 'orderDate', sortOrder: 'desc', page: 1, limit: 20 }),
       expect.anything(),
     );
     expect(lastQuery()).not.toHaveProperty('status');
@@ -285,7 +285,7 @@ describe('<OrdersPage>', () => {
     // Back on the "to process" tab the All Orders filters are not sent.
     await user.click(within(screen.getByRole('group', { name: 'Status' })).getByRole('button', { name: 'Cancelled' }));
     await user.click(screen.getByRole('tab', { name: /Orders to SCT Vedic/ }));
-    expect(lastQuery()).toMatchObject({ tab: 'company', sortOrder: 'asc' });
+    expect(lastQuery()).toMatchObject({ tab: 'company', sortOrder: 'desc' });
     expect(lastQuery()).not.toHaveProperty('status');
     // Many interactions: a longer timeout for a loaded machine running the whole suite.
   }, 20_000);

@@ -23,6 +23,7 @@ import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
 import { useAsync } from '@/hooks/useAsync';
 import { cn } from '@/lib/cn';
+import { REQUIRED_MARK } from '@/lib/requiredMark';
 import { fileSize } from './officerTaskParts';
 import {
   ATTACHMENT_ACCEPT,
@@ -195,7 +196,7 @@ function AudienceField({
 
   return (
     <fieldset className="space-y-3">
-      <legend className="mb-1.5 block text-sm font-medium text-slate-700">Assign to</legend>
+      <legend className={cn('mb-1.5 block text-sm font-medium text-slate-700', REQUIRED_MARK)}>Assign to</legend>
       <div className="flex flex-wrap gap-1 rounded-xl bg-brand-50 p-1" role="group" aria-label="Assign to">
         {(
           [
@@ -609,6 +610,7 @@ export function OfficerTaskFormModal({ open, task, onClose, onSaved }: OfficerTa
 
         <TextField
           label="Title"
+          required
           value={draft.title}
           maxLength={TITLE_MAX}
           onChange={(e) => set('title', e.target.value, 'title')}
@@ -617,6 +619,7 @@ export function OfficerTaskFormModal({ open, task, onClose, onSaved }: OfficerTa
         />
         <TextArea
           label="Description"
+          required
           rows={4}
           value={draft.description}
           maxLength={TEXT_MAX}
@@ -627,6 +630,7 @@ export function OfficerTaskFormModal({ open, task, onClose, onSaved }: OfficerTa
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField
             label="Start date and time"
+            required
             type="datetime-local"
             value={draft.start}
             onChange={(e) => set('start', e.target.value, 'startAt')}
@@ -634,6 +638,7 @@ export function OfficerTaskFormModal({ open, task, onClose, onSaved }: OfficerTa
           />
           <TextField
             label="End date and time"
+            required
             type="datetime-local"
             value={draft.end}
             min={draft.start || undefined}
@@ -644,6 +649,7 @@ export function OfficerTaskFormModal({ open, task, onClose, onSaved }: OfficerTa
         <div className="grid gap-3 sm:grid-cols-2">
           <Select
             label="Priority"
+            required
             placeholder="Choose a priority"
             options={refOptions(o?.priorities, base?.priority)}
             value={draft.priorityId}
@@ -652,6 +658,7 @@ export function OfficerTaskFormModal({ open, task, onClose, onSaved }: OfficerTa
           />
           <Select
             label="Category"
+            required
             placeholder="Choose a category"
             options={refOptions(o?.categories, base?.category)}
             value={draft.categoryId}

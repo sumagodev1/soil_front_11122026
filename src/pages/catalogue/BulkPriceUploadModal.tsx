@@ -10,6 +10,8 @@ import { Modal } from '@/components/common/Modal';
 import { TextArea } from '@/components/common/TextArea';
 import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
+import { cn } from '@/lib/cn';
+import { REQUIRED_MARK } from '@/lib/requiredMark';
 import { todayIst } from './ProductModals';
 
 const MAX_MB = 5;
@@ -115,7 +117,7 @@ export function BulkPriceUploadModal({ open, onClose, onImported }: { open: bool
             </Button>
           </li>
           <li className="rounded-xl border border-slate-200 p-3">
-            <label htmlFor="price-upload-file" className="text-sm font-medium text-slate-800">
+            <label htmlFor="price-upload-file" className={cn('text-sm font-medium text-slate-800', REQUIRED_MARK)}>
               2. Upload the filled file
             </label>
             <p className="mt-0.5 text-xs text-slate-500">.xlsx or .csv, up to {MAX_MB} MB and 5,000 rows.</p>
@@ -186,12 +188,13 @@ export function BulkPriceUploadModal({ open, onClose, onImported }: { open: bool
               <div className="grid gap-3 sm:grid-cols-[12rem_1fr]">
                 <TextField
                   label="Effective from"
+                  required
                   type="date"
                   min={todayIst()}
                   value={effectiveFrom}
                   onChange={(e) => setEffectiveFrom(e.target.value)}
                 />
-                <TextArea label="Reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={250} />
+                <TextArea label="Reason" required rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={250} />
               </div>
             )}
           </>

@@ -50,7 +50,7 @@ export function DistributorQueriesPage() {
       badRange(q.from as string | undefined, q.to as string | undefined)
         ? Promise.resolve({ data: [] })
         : distributorQueriesApi.list({ status: DEFAULT_STATUS, ...q }, signal),
-    defaultSort: { sortBy: 'lastMessageAt', sortOrder: 'desc' },
+    defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
     defaultLimit: 20,
     filterKeys: FILTERS,
   });

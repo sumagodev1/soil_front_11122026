@@ -67,7 +67,7 @@ export interface PaymentBrief {
 export interface InvoiceRef {
   id: string;
   type: InvoiceType;
-  /** POI/2026-27/000118 */
+  /** POI/SCT/2026-27/000118 (older bills: POI/2026-27/000118) */
   billNo: string;
   state: InvoiceState;
 }
@@ -369,7 +369,7 @@ export const ordersApi = {
    * AdminOrderStatus; ignored for tab=company), buyerId, supplierType (COMPANY | DISTRIBUTOR), supplierId (distributor),
    * tierId (buyer tier at submission), locationId (buyer's business village inside it), divisionId (delivery Division),
    * paymentMode (CASH | UPI | CARD), from / to (submission IST date, from ≤ to), sortBy orderDate | totalAmount
-   * (default orderDate), sortOrder (default desc; tab=company default asc — oldest waiting first).
+   * (default orderDate), sortOrder (default desc — newest first on both tabs).
    */
   list: (query: Query, signal?: AbortSignal) => api.get<AdminOrder[]>('/orders', { params: query, signal }),
   counts: () => one(api.get<OrderCounts>('/orders/counts')),

@@ -72,6 +72,8 @@ export function OfficerVisitsPage() {
   const [assigning, setAssigning] = useState(false);
   /** Bumped to reload the current tab's list after a change in a dialog. */
   const [version, setVersion] = useState(0);
+  /** Bumped after Assign Visit on the Assigned tab: back to page 1, newest first, so the new visit is the top row. */
+  const [assignedVersion, setAssignedVersion] = useState(0);
 
   const changed = () => {
     setVersion((n) => n + 1);
@@ -176,6 +178,7 @@ export function OfficerVisitsPage() {
       ) : (
         <AssignedTab
           version={version}
+          assignedVersion={assignedVersion}
           officers={officers.data}
           canExport={can('officer_visits:export')}
           onOpen={canView ? assigned.setOpenId : undefined}
@@ -189,7 +192,7 @@ export function OfficerVisitsPage() {
         onClose={() => setAssigning(false)}
         onSaved={() => {
           setAssigning(false);
-          if (tab === 'assigned') changed();
+          if (tab === 'assigned') setAssignedVersion((n) => n + 1);
           else goTo('assigned');
           void counts.reload();
         }}
@@ -398,14 +401,19 @@ function VisitsTab({
   );
 }
 
-/** Assigned Visits tab: visits assigned by admins (due date first). */
+/** Default Assigned Visits order: the most recently assigned visit first. */
+const ASSIGNED_NEWEST_FIRST = { sortBy: 'assignedAt', sortOrder: 'desc' } as const;
+
+/** Assigned Visits tab: visits assigned by admins (newest assigned first). */
 function AssignedTab({
   version,
+  assignedVersion,
   officers,
   canExport,
   onOpen,
 }: {
   version: number;
+  assignedVersion: number;
   officers: FieldOfficer[] | null;
   canExport: boolean;
   onOpen?: (id: string) => void;
@@ -415,7 +423,7 @@ function AssignedTab({
       badRange(q.from as string | undefined, q.to as string | undefined)
         ? Promise.resolve({ data: [] })
         : assignedVisitsApi.list(q, signal),
-    defaultSort: { sortBy: 'dueDate', sortOrder: 'asc' },
+    defaultSort: ASSIGNED_NEWEST_FIRST,
     defaultLimit: 20,
     filterKeys: ASSIGNED_FILTERS,
   });
@@ -425,6 +433,10 @@ function AssignedTab({
   const setFilter = (patch: Record<string, string>) => setParams({ filters: patch });
   const statuses = parseList<AssignedVisitStatus>(f.status, ASSIGNED_STATUSES);
   useReloadOn(version, reload);
+  useReloadOn(assignedVersion, () => {
+    setParams({ page: 1, ...ASSIGNED_NEWEST_FIRST });
+    reload();
+  });
 
   const columns = useMemo<Column<AssignedVisit>[]>(() => {
     const cols: Column<AssignedVisit>[] = [

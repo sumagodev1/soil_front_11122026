@@ -26,6 +26,8 @@ export function deepLinkPath(link: AdminNotification['deepLink']): string | null
   if (link.screen === 'WEEKLY_REPORT' && p.reportId) return `/field/weekly-reports?open=${encodeURIComponent(p.reportId)}`;
   if (link.screen === 'AREA_ALERT' && p.alertId) return `/monitoring/area-alerts?open=${encodeURIComponent(p.alertId)}`;
   if (link.screen === 'DEALER_ENQUIRY' && p.enquiryId) return `/monitoring/dealer-enquiries?open=${encodeURIComponent(p.enquiryId)}`;
+  // A farmer changed their Officer / Distributor in the Farmer App: the farmer record page.
+  if (link.screen === 'FARMER' && p.farmerId) return `/profiles/farmers/${encodeURIComponent(p.farmerId)}`;
   if (link.screen === 'REPORT_EXPORT' && p.exportId && REPORT_APPS.includes(p.app as ReportApp))
     return `${REPORT_ROUTES[p.app as ReportApp]}?export=${encodeURIComponent(p.exportId)}`;
   return null;
@@ -34,7 +36,7 @@ export function deepLinkPath(link: AdminNotification['deepLink']): string | null
 /**
  * Topbar bell: the signed-in admin's own in-app notifications (app ADMIN: repeated complaints, ticket
  * assignments and farmer replies, distributor queries, company orders, farmer-sale area alerts, distributor task
- * reports, overdue officer tasks, farm visit location mismatches, submitted weekly reports, area alerts, dealer enquiries and report exports ready / failed). The unread
+ * reports, overdue officer tasks, farm visit location mismatches, submitted weekly reports, area alerts, dealer enquiries, report exports ready / failed and Officer / Distributor changes farmers made in the Farmer App). The unread
  * count is polled every minute and when the window regains focus; polling stops once the server answers 401 / 403 (session over or no inbox).
  * The panel (a disclosure: the button's aria-expanded / aria-controls, a labelled region with plain buttons)
  * lists the latest 10; a click marks the item read and opens its screen. Escape closes it and returns focus

@@ -126,6 +126,7 @@ export function WorkflowModal({
         {askRedo && (
           <Select
             label={cfg.app === 'FARMER' ? 'Farmers who completed the earlier version' : 'Distributors who completed the earlier version'}
+            required
             placeholder="Choose"
             options={
               cfg.app === 'FARMER'
@@ -145,6 +146,7 @@ export function WorkflowModal({
         {(needsNote || action === 'submit_review' || action === 'archive' || action === 'unpublish') && (
           <TextArea
             label={needsNote ? 'What should be changed' : 'Note (optional)'}
+            required={needsNote}
             rows={3}
             value={note}
             onChange={(e) => setNote(e.target.value)}

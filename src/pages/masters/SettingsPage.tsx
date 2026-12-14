@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router';
 import { RotateCcw } from 'lucide-react';
 import { toApiError } from '@/api/errors';
 import { settingsApi, type Setting, type SettingValue } from '@/api/masters.api';
@@ -10,11 +11,13 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Select } from '@/components/common/Select';
 import { Switch } from '@/components/common/Switch';
+import { Tabs } from '@/components/common/Tabs';
 import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
 import { useCan } from '@/features/access/useCan';
 import { useAsync } from '@/hooks/useAsync';
 import { formatDateTime } from '@/lib/format';
+import { LegalPagesPanel } from './LegalPagesPanel';
 
 const show = (s: Setting, v: SettingValue) =>
   s.type === 'bool'
@@ -27,10 +30,42 @@ const show = (s: Setting, v: SettingValue) =>
         ? '(empty)'
         : `${v}${s.unit ? ` ${s.unit}` : ''}`;
 
-/** SCT configurable settings, grouped as in the Admin Panel document. Uses settings:view / settings:edit. */
+type Tab = 'settings' | 'legal';
+
+/**
+ * SCT configurable settings, grouped as in the Admin Panel document, and (tab "Legal pages", ?tab=legal) the
+ * Terms / Privacy / About text of the apps. Both use settings:view / settings:edit.
+ */
 export function SettingsPage() {
   const { can } = useCan();
   const editable = can('settings:edit');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab: Tab = searchParams.get('tab') === 'legal' ? 'legal' : 'settings';
+
+  return (
+    <>
+      <PageHeader
+        title="Settings"
+        description={
+          tab === 'legal'
+            ? 'Terms & Conditions, Privacy Policy and About pages of the three apps. Every change is recorded in the audit log.'
+            : 'Limits and defaults used by the three apps. A change applies to new records and is recorded in the audit log.'
+        }
+      />
+      <Tabs<Tab>
+        value={tab}
+        onChange={(t) => setSearchParams(t === 'legal' ? { tab: 'legal' } : {})}
+        items={[
+          { value: 'settings', label: 'App settings' },
+          { value: 'legal', label: 'Legal pages' },
+        ]}
+      />
+      {tab === 'legal' ? <LegalPagesPanel editable={editable} /> : <AppSettings editable={editable} />}
+    </>
+  );
+}
+
+function AppSettings({ editable }: { editable: boolean }) {
   const settings = useAsync(() => settingsApi.list(), []);
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('');
@@ -46,10 +81,6 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader
-        title="Settings"
-        description="Limits and defaults used by the three apps. A change applies to new records and is recorded in the audit log."
-      />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <SearchInput className="w-full sm:w-72" value={search} onChange={setSearch} placeholder="Search settings" />
         <Select

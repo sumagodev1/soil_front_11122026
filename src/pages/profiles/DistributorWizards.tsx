@@ -139,6 +139,7 @@ export function ChangeParentModal({
             </p>
             <Select
               label="New parent distributor"
+              required
               placeholder={parents.loading ? 'Loading…' : parents.data?.length ? 'Choose the new parent' : 'No eligible parent'}
               options={(parents.data ?? [])
                 .filter((p) => p.id !== distributor?.parentId)
@@ -165,6 +166,7 @@ export function ChangeParentModal({
                   <Select
                     key={s.id}
                     label={`${s.businessName} (${s.code}, ${s.tier.name})`}
+                    required
                     placeholder={subChoices[s.id]?.length ? 'Choose the replacement parent' : 'No eligible parent'}
                     options={(subChoices[s.id] ?? []).map((p) => ({ value: p.id, label: `${p.businessName} (${p.code})` }))}
                     value={replacements[s.id] ?? ''}
@@ -176,13 +178,14 @@ export function ChangeParentModal({
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField
                 label="Effective from"
+                required
                 type="date"
                 max={todayIst()}
                 value={effectiveFrom}
                 onChange={(e) => setEffectiveFrom(e.target.value)}
               />
             </div>
-            <TextArea label="Reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+            <TextArea label="Reason" required rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
           </>
         )}
       </form>
@@ -293,7 +296,7 @@ export function AreasModal({
             <p className="text-sm text-slate-700">
               Remove <strong>{removing.name}</strong>? Farmers and past records are not changed.
             </p>
-            <TextArea label="Reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+            <TextArea label="Reason" required rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setRemoving(null)} disabled={busy}>
                 Cancel
@@ -327,6 +330,7 @@ export function AreasModal({
           >
             <AreaListPicker
               label={`Add areas (${LEVEL_LABEL[level]})`}
+              required
               level={level}
               value={adding}
               onChange={setAdding}

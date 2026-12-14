@@ -55,11 +55,12 @@ const create = vi.fn();
 const progress = vi.fn();
 const move = vi.fn();
 const forProfile = vi.fn();
+const list = vi.fn(async (..._args: unknown[]) => ({ data: rows, meta }));
 let rows: ContentItem[] = [base];
 vi.mock('@/api/content.api', async (orig) => ({
   ...(await orig<typeof import('@/api/content.api')>()),
   contentApi: {
-    list: vi.fn(async () => ({ data: rows, meta })),
+    list,
     get: vi.fn(async () => detail),
     workflow: (...a: unknown[]) => workflow(...a),
     create: (...a: unknown[]) => create(...a),
@@ -147,11 +148,19 @@ describe('Content pages', () => {
     expect(within(dialog).getByText(/97% · at 5:00/)).toBeInTheDocument();
   });
 
-  it('moves an item down one place through the server', async () => {
+  it('lists newest first; the Order column shows the app order, where an item moves one place through the server', async () => {
     rows = [base, { ...base, id: 'v2', title: { en: 'Second video' }, sequence: 2 }];
     move.mockReset().mockResolvedValue({ ids: ['v2', 'v1'] });
     const user = userEvent.setup();
-    renderAt(<FarmerEducationPage />, '/?sortBy=sequence&sortOrder=asc');
+    renderAt(<FarmerEducationPage />);
+    await screen.findByText('Second video');
+    expect(list).toHaveBeenLastCalledWith(
+      'farmer-videos',
+      expect.objectContaining({ sortBy: 'createdAt', sortOrder: 'desc' }),
+      expect.anything(),
+    );
+    expect(screen.queryByRole('button', { name: 'Move Why soil health matters down' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Order/ }));
     await user.click(await screen.findByRole('button', { name: 'Move Why soil health matters down' }));
     expect(move).toHaveBeenCalledWith('farmer-videos', 'v1', 'down');
   });

@@ -262,6 +262,7 @@ export function MeetingDetailModal({ meetingId, onClose, onChanged }: MeetingDet
               <form className="space-y-2 rounded-xl border border-red-200 bg-red-50/40 p-4" onSubmit={cancelMeeting} noValidate>
                 <TextArea
                   label={m.app === 'DISTRIBUTOR' ? 'Reason for cancelling' : 'Reason for cancelling (optional)'}
+                  required={m.app === 'DISTRIBUTOR'}
                   rows={3}
                   maxLength={REASON_MAX}
                   value={reason}

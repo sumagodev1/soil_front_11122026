@@ -214,6 +214,7 @@ export function CriticalFarmerDetailModal({ farmerId, onClose, onChanged }: Crit
                     <form className="space-y-2" onSubmit={submitReview} noValidate>
                       <TextArea
                         label={review === 'resolve' ? 'Remarks (optional)' : 'Remarks'}
+                        required={review !== 'resolve'}
                         rows={3}
                         maxLength={review === 'resolve' ? ADMIN_REMARKS_MAX : REQUIRED_REMARKS_MAX}
                         value={remarks}

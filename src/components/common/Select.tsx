@@ -1,5 +1,6 @@
 import { forwardRef, useId, type SelectHTMLAttributes } from 'react';
 import { cn } from '@/lib/cn';
+import { REQUIRED_MARK } from '@/lib/requiredMark';
 
 export interface Option {
   value: string;
@@ -15,7 +16,7 @@ interface Props extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'children'
 }
 
 export const Select = forwardRef<HTMLSelectElement, Props>(function Select(
-  { options, label, placeholder, error, className, id, ...rest },
+  { options, label, placeholder, error, className, id, required, ...rest },
   ref,
 ) {
   const autoId = useId();
@@ -23,7 +24,7 @@ export const Select = forwardRef<HTMLSelectElement, Props>(function Select(
   return (
     <div className={className}>
       {label && (
-        <label htmlFor={selectId} className="mb-1 block text-sm font-medium text-slate-700">
+        <label htmlFor={selectId} className={cn('mb-1 block text-sm font-medium text-slate-700', required && REQUIRED_MARK)}>
           {label}
         </label>
       )}
@@ -32,6 +33,7 @@ export const Select = forwardRef<HTMLSelectElement, Props>(function Select(
         id={selectId}
         aria-label={label ? undefined : placeholder}
         aria-invalid={!!error || undefined}
+        aria-required={required || undefined}
         className={cn(
           'block w-full rounded-lg border bg-white py-2 pr-8 pl-3 text-sm outline-none focus:ring-2',
           error ? 'border-red-400 focus:ring-red-100' : 'border-slate-300 focus:border-brand-500 focus:ring-brand-100',

@@ -382,6 +382,7 @@ function TierFormModal({
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             label="Code"
+            required={!editing}
             value={code}
             disabled={!!editing}
             onChange={(e) => setCode(e.target.value)}
@@ -389,7 +390,14 @@ function TierFormModal({
             hint={editing ? 'The code cannot be changed.' : 'e.g. SR_FSC. Stored in capitals.'}
             maxLength={30}
           />
-          <TextField label="Name" value={form.name} onChange={(e) => set('name', e.target.value)} error={errors.name} maxLength={60} />
+          <TextField
+            label="Name"
+            required
+            value={form.name}
+            onChange={(e) => set('name', e.target.value)}
+            error={errors.name}
+            maxLength={60}
+          />
           <Select
             label="Parent tier"
             options={[
@@ -401,6 +409,7 @@ function TierFormModal({
           />
           <Select
             label="Area level"
+            required
             options={(Object.keys(AREA_LEVEL_LABEL) as TierAreaLevel[]).map((l) => ({ value: l, label: AREA_LEVEL_LABEL[l] }))}
             value={form.areaLevel}
             onChange={(e) => set('areaLevel', e.target.value as TierAreaLevel)}

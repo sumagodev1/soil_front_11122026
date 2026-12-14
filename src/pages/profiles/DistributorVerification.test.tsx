@@ -465,6 +465,7 @@ describe('<DistributorsPage> business profile actions', () => {
     await user.clear(family);
     await user.type(family, '98765 00011');
     await user.click(within(dialog).getByRole('button', { name: /Add office/ }));
+    expect(within(dialog).queryByRole('button', { name: /Add office/ })).not.toBeInTheDocument();
     await user.type(within(dialog).getByLabelText('Office 1 name'), 'Main office');
     await user.type(within(dialog).getByLabelText('Office 1 address'), 'Station Road, Pune');
     await user.click(within(dialog).getByRole('button', { name: 'Save corrections' }));
@@ -474,6 +475,34 @@ describe('<DistributorsPage> business profile actions', () => {
       expectedUpdatedAt: profile.updatedAt,
     });
     expect(toastSuccess).toHaveBeenCalledWith('Green Agro: business profile corrected');
+  });
+
+  it('allows one office only; older profiles with more still show them and must be trimmed before saving offices', async () => {
+    get.mockResolvedValue({
+      ...profile,
+      verificationStatus: 'APPROVED',
+      offices: [
+        { id: 'o1', name: 'Main office', address: 'Station Road, Pune' },
+        { id: 'o2', name: 'Branch', address: 'Market Yard, Wagholi' },
+      ],
+    });
+    const user = userEvent.setup();
+    renderAt(<DistributorsPage />);
+    await user.click(await screen.findByRole('button', { name: 'Actions for Green Agro' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Correct business profile/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByDisplayValue('Branch')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /Add office/ })).not.toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Office 2 name'), ' 2');
+    await user.click(within(dialog).getByRole('button', { name: 'Save corrections' }));
+    expect(within(dialog).getByText('Only one office can be added')).toBeInTheDocument();
+    expect(correct).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Remove office 2' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save corrections' }));
+    expect(correct).toHaveBeenCalledWith('d1', {
+      offices: [{ name: 'Main office', address: 'Station Road, Pune' }],
+      expectedUpdatedAt: profile.updatedAt,
+    });
   });
 
   it('checks the changed fields before sending and shows server field errors', async () => {

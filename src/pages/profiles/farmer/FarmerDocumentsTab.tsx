@@ -11,7 +11,9 @@ import { Spinner } from '@/components/common/Spinner';
 import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
 import { useAsync } from '@/hooks/useAsync';
+import { cn } from '@/lib/cn';
 import { formatDateTime } from '@/lib/format';
+import { REQUIRED_MARK } from '@/lib/requiredMark';
 import { DocumentPreview, Field, Fields, MapLink, Section } from '../BusinessProfileParts';
 import { DOCUMENT_LABEL, DOCUMENT_RULES, failure, formatDay, todayIso, type Failure } from './farmerParts';
 
@@ -211,6 +213,7 @@ function UploadDocumentsModal({
         {error && <Alert tone="error">{error.message}</Alert>}
         <Select
           label="Type"
+          required
           value={type}
           onChange={(e) => {
             setType(e.target.value as DocumentType);
@@ -219,7 +222,7 @@ function UploadDocumentsModal({
           options={TYPE_OPTIONS}
         />
         <div>
-          <label className="text-sm font-medium text-slate-700" htmlFor="farmer-documents-files">
+          <label className={cn('text-sm font-medium text-slate-700', REQUIRED_MARK)} htmlFor="farmer-documents-files">
             Files
           </label>
           <input

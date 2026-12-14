@@ -11,7 +11,9 @@ import { Select } from '@/components/common/Select';
 import { Spinner } from '@/components/common/Spinner';
 import { useCan } from '@/features/access/useCan';
 import { useAsync } from '@/hooks/useAsync';
+import { cn } from '@/lib/cn';
 import { formatDateTime, timeAgo } from '@/lib/format';
+import { REQUIRED_MARK } from '@/lib/requiredMark';
 import { REQUEST_TYPE_LABEL, TicketStatusBadge } from '@/pages/support/ticketParts';
 import { FarmerCell, OfficerCell } from './farmVisitParts';
 import { FOLLOW_UP_STATUS_LABEL, FollowUpStatusBadge, NO_OFFICER, PRIORITY_LABEL, PriorityBadge } from './visitParts';
@@ -246,7 +248,7 @@ export function PriorityFarmerLookup({
   if (value)
     return (
       <div>
-        <p className="mb-1 block text-sm font-medium text-slate-700">Farmer</p>
+        <p className={cn('mb-1 block text-sm font-medium text-slate-700', REQUIRED_MARK)}>Farmer</p>
         <div className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-slate-200 p-3">
           <div className="text-sm">
             <p className="font-medium text-slate-900">{value.name}</p>
@@ -266,7 +268,7 @@ export function PriorityFarmerLookup({
 
   return (
     <div>
-      <label htmlFor={inputId} className="mb-1 block text-sm font-medium text-slate-700">
+      <label htmlFor={inputId} className={cn('mb-1 block text-sm font-medium text-slate-700', REQUIRED_MARK)}>
         Farmer
       </label>
       <input

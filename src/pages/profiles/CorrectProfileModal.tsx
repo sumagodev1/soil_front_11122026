@@ -19,6 +19,8 @@ import { TextArea } from '@/components/common/TextArea';
 import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
 import { useAsync } from '@/hooks/useAsync';
+import { cn } from '@/lib/cn';
+import { REQUIRED_MARK } from '@/lib/requiredMark';
 import { FileField, LabeledSwitch } from '@/pages/content/ContentParts';
 import { ageOn, ImageThumb, Section } from './BusinessProfileParts';
 import { cleanMobile, LocationCascade, MOBILE_RE } from './ProfileParts';
@@ -32,7 +34,8 @@ import { cleanMobile, LocationCascade, MOBILE_RE } from './ProfileParts';
 const PHOTO = 'image/jpeg,image/png';
 const DOC = 'application/pdf,image/jpeg,image/png';
 const MAX_PHOTOS = 4;
-const MAX_OFFICES = 10;
+/** SCT Q172: one office per Distributor (older profiles with more are still shown and can be trimmed). */
+const MAX_OFFICES = 1;
 const MAX_OFFICERS = 20;
 const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/;
 const LICENSE_RE = /^[A-Za-z0-9\-/ ]{3,50}$/;
@@ -189,6 +192,7 @@ function validate(body: ProfileFields, form: Form, registeredMobile: string): Re
       fe.landArea = 'More than 0, at most 100000, up to 2 decimals';
     else if (a != null && !body.landUnitId) fe.landUnitId = 'Choose the unit';
   }
+  if (body.offices && body.offices.length > MAX_OFFICES) fe.offices = 'Only one office can be added';
   body.offices?.forEach((o, i) => {
     if (!len(o.name, 2, 100)) fe[`offices.${i}.name`] = '2–100 characters';
     if (!len(o.address, 5, 250)) fe[`offices.${i}.address`] = '5–250 characters';
@@ -285,6 +289,8 @@ export function CorrectProfileModal({
 
   // Never show or save a profile that is not the selected row's.
   const profile = loaded && loaded.id === id ? loaded : null;
+  /** A submitted or approved profile must stay complete (the server refuses to clear a required field); a draft may be partial. */
+  const complete = profile?.verificationStatus === 'APPROVED' || profile?.verificationStatus === 'PENDING_VERIFICATION';
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => (x ? { ...x, [k]: v } : x));
   const busyUpload = (b: boolean) => setUploading((n) => n + (b ? 1 : -1));
@@ -363,6 +369,7 @@ export function CorrectProfileModal({
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField
                 label="Owner name"
+                required
                 value={f.ownerName}
                 onChange={(e) => set('ownerName', e.target.value)}
                 error={err('ownerName')}
@@ -370,6 +377,7 @@ export function CorrectProfileModal({
               />
               <TextField
                 label="Date of birth"
+                required={complete}
                 type="date"
                 value={f.dateOfBirth}
                 onChange={(e) => set('dateOfBirth', e.target.value)}
@@ -379,6 +387,7 @@ export function CorrectProfileModal({
               <TextField label="Registered mobile" value={profile.mobile} disabled hint="Change it with Edit in the row menu." />
               <TextField
                 label="Family mobile"
+                required={complete}
                 inputMode="tel"
                 value={f.familyMobile}
                 onChange={(e) => set('familyMobile', e.target.value)}
@@ -397,6 +406,7 @@ export function CorrectProfileModal({
                 <ImageThumb fileKey={f.selfPhotoKey} alt="Self photo" className="size-16" />
                 <FileField
                   label="Self photo"
+                  required={complete}
                   purpose="DIST_SELF_PHOTO"
                   accept={PHOTO}
                   value={f.selfPhotoKey}
@@ -412,6 +422,7 @@ export function CorrectProfileModal({
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField
                 label="Firm name"
+                required
                 value={f.businessName}
                 onChange={(e) => set('businessName', e.target.value)}
                 error={err('businessName')}
@@ -419,6 +430,7 @@ export function CorrectProfileModal({
               />
               <TextField
                 label="Licence number"
+                required={complete}
                 value={f.licenseNumber}
                 onChange={(e) => set('licenseNumber', e.target.value)}
                 error={err('licenseNumber')}
@@ -426,6 +438,7 @@ export function CorrectProfileModal({
               />
               <FileField
                 label="Licence document (PDF, JPG or PNG)"
+                required={complete}
                 purpose="DIST_LICENSE_DOC"
                 accept={DOC}
                 value={f.licenseDocKey}
@@ -448,6 +461,7 @@ export function CorrectProfileModal({
               <TextArea
                 className="sm:col-span-2"
                 label="Address"
+                required={complete}
                 rows={2}
                 value={f.addressLine}
                 onChange={(e) => set('addressLine', e.target.value)}
@@ -455,7 +469,7 @@ export function CorrectProfileModal({
                 maxLength={250}
               />
               <div className="sm:col-span-2">
-                <p className="mb-1 text-sm font-medium text-slate-700">Village</p>
+                <p className={cn('mb-1 text-sm font-medium text-slate-700', complete && REQUIRED_MARK)}>Village</p>
                 <p className="mb-2 text-sm text-slate-800">
                   {f.villagePath || <span className="text-slate-400">Not chosen</span>}{' '}
                   <button type="button" className="ml-2 text-brand-700 underline" onClick={() => setPickVillage((v) => !v)}>
@@ -475,6 +489,7 @@ export function CorrectProfileModal({
               </div>
               <TextField
                 label="PIN code"
+                required={complete}
                 inputMode="numeric"
                 value={f.pinCode}
                 onChange={(e) => set('pinCode', e.target.value)}
@@ -490,6 +505,7 @@ export function CorrectProfileModal({
               />
               <TextField
                 label="Latitude"
+                required={complete}
                 inputMode="decimal"
                 value={f.latitude}
                 onChange={(e) => set('latitude', e.target.value)}
@@ -498,6 +514,7 @@ export function CorrectProfileModal({
               />
               <TextField
                 label="Longitude"
+                required={complete}
                 inputMode="decimal"
                 value={f.longitude}
                 onChange={(e) => set('longitude', e.target.value)}
@@ -513,6 +530,7 @@ export function CorrectProfileModal({
                 <ImageThumb fileKey={f.shopPhotoKey} alt="Shop front photo" className="size-16" />
                 <FileField
                   label="Shop front photo"
+                  required={complete}
                   purpose="DIST_SHOP_PHOTO"
                   accept={PHOTO}
                   value={f.shopPhotoKey}
@@ -572,6 +590,7 @@ export function CorrectProfileModal({
               />
               <Select
                 label="Land unit"
+                required={!!f.landArea.trim()}
                 placeholder="Choose the unit"
                 options={unitOptions}
                 value={f.landUnitId}
@@ -580,6 +599,7 @@ export function CorrectProfileModal({
               />
               <Select
                 label="SCT Vedic user"
+                required={complete}
                 placeholder="Not answered"
                 options={[
                   { value: 'yes', label: 'Yes' },
@@ -613,6 +633,7 @@ export function CorrectProfileModal({
                 <div key={i} className="grid items-start gap-3 sm:grid-cols-[1fr_2fr_auto]">
                   <TextField
                     label={`Office ${i + 1} name`}
+                    required
                     value={o.name}
                     onChange={(e) =>
                       set(
@@ -625,6 +646,7 @@ export function CorrectProfileModal({
                   />
                   <TextField
                     label={`Office ${i + 1} address`}
+                    required
                     value={o.address}
                     onChange={(e) =>
                       set(
@@ -672,6 +694,7 @@ export function CorrectProfileModal({
                 <div key={i} className="grid items-start gap-3 sm:grid-cols-[2fr_1fr_auto]">
                   <TextField
                     label={`Field officer ${i + 1} name`}
+                    required
                     value={o.name}
                     onChange={(e) =>
                       set(
@@ -684,6 +707,7 @@ export function CorrectProfileModal({
                   />
                   <TextField
                     label={`Field officer ${i + 1} mobile`}
+                    required
                     inputMode="tel"
                     value={o.mobile}
                     onChange={(e) =>

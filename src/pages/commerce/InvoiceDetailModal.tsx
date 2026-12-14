@@ -320,6 +320,7 @@ export function InvoiceDetailModal({ invoiceId, onClose, onChanged }: InvoiceDet
               <Alert tone="warning">{REISSUE_NOTE}</Alert>
               <TextArea
                 label="Reason for cancelling"
+                required
                 rows={3}
                 maxLength={REASON_MAX}
                 value={reason}

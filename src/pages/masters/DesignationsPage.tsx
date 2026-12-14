@@ -30,7 +30,12 @@ export function DesignationsPage() {
   const [status, setStatus] = useState('');
   const list = useAsync(
     () =>
-      designationsApi.list({ ...(search ? { search } : {}), ...(status ? { status } : {}), ...(deletedView ? { deleted: 'true' } : {}) }),
+      designationsApi.list({
+        sort: 'newest',
+        ...(search ? { search } : {}),
+        ...(status ? { status } : {}),
+        ...(deletedView ? { deleted: 'true' } : {}),
+      }),
     [search, status, deletedView],
   );
   const rows = list.data ?? [];
@@ -277,6 +282,7 @@ function DesignationFormModal({
         {error && <Alert tone="error">{error}</Alert>}
         <TextField
           label="Code"
+          required={!editing}
           value={code}
           disabled={!!editing}
           onChange={(e) => setCode(e.target.value)}
@@ -284,7 +290,7 @@ function DesignationFormModal({
           hint={editing ? 'The code cannot be changed.' : 'e.g. FCO. Stored in capitals.'}
           maxLength={30}
         />
-        <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} maxLength={60} />
+        <TextField label="Name" required value={name} onChange={(e) => setName(e.target.value)} error={errors.name} maxLength={60} />
         <TextArea
           label="Description (optional)"
           rows={2}

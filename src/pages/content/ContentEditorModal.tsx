@@ -217,8 +217,9 @@ export function ContentEditorModal({
   const knowledge = useAsync(
     async () => {
       const [v, a] = await Promise.all([
-        contentApi.list('knowledge-videos', { limit: 100, status: undefined }),
-        contentApi.list('knowledge-articles', { limit: 100 }),
+        // A picker: the app order (pinned first, then sequence), not the admin table's newest-first default.
+        contentApi.list('knowledge-videos', { limit: 100, sortBy: 'sequence', sortOrder: 'asc' }),
+        contentApi.list('knowledge-articles', { limit: 100, sortBy: 'sequence', sortOrder: 'asc' }),
       ]);
       return [...v.data, ...a.data].filter((x) => x.status !== 'ARCHIVED');
     },
@@ -301,6 +302,7 @@ export function ContentEditorModal({
         {slug === 'technology' && (
           <Select
             label="Card"
+            required
             options={TECH_SECTIONS.map((s) => ({ value: s.value, label: `${s.label} (up to ${s.limit} live)` }))}
             value={f.section}
             onChange={(e) => set('section', e.target.value)}
@@ -310,6 +312,7 @@ export function ContentEditorModal({
           <div className="grid gap-3 sm:grid-cols-3">
             <Select
               label="Crop"
+              required
               placeholder="Choose"
               options={(crops.data ?? []).filter((c) => c.isActive || c.id === f.cropId).map((c) => ({ value: c.id, label: c.name }))}
               value={f.cropId}
@@ -317,6 +320,7 @@ export function ContentEditorModal({
             />
             <Select
               label="Guidance category"
+              required
               placeholder="Choose"
               options={(categories.data ?? [])
                 .filter((c) => c.isActive || c.id === f.categoryId)
@@ -353,7 +357,7 @@ export function ContentEditorModal({
               ))}
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <TextField label="Start date" type="date" value={f.startDate} onChange={(e) => set('startDate', e.target.value)} />
+              <TextField label="Start date" required type="date" value={f.startDate} onChange={(e) => set('startDate', e.target.value)} />
               <TextField label="End date (optional)" type="date" value={f.endDate} onChange={(e) => set('endDate', e.target.value)} />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -366,6 +370,7 @@ export function ContentEditorModal({
               {screen?.params.includes('tab') && (
                 <Select
                   label="Tab"
+                  required
                   placeholder="Choose"
                   options={[
                     { value: 'VIDEOS', label: 'Videos' },
@@ -378,6 +383,7 @@ export function ContentEditorModal({
               {screen?.params.includes('productId') && (
                 <Select
                   label="Product"
+                  required
                   placeholder="Choose"
                   options={(products.data ?? []).filter((p) => p.isActive).map((p) => ({ value: p.id, label: p.name }))}
                   value={f.linkParams.productId ?? ''}
@@ -387,6 +393,7 @@ export function ContentEditorModal({
               {screen?.params.includes('cropId') && (
                 <Select
                   label="Crop"
+                  required
                   placeholder="Choose"
                   options={(crops.data ?? []).filter((c) => c.isActive).map((c) => ({ value: c.id, label: c.name }))}
                   value={f.linkParams.cropId ?? ''}
@@ -396,6 +403,7 @@ export function ContentEditorModal({
               {screen?.params.includes('contentId') && (
                 <Select
                   label={f.linkScreen === 'KNOWLEDGE_VIDEO' ? 'Video' : 'Article'}
+                  required
                   placeholder="Choose"
                   options={(knowledge.data ?? [])
                     .filter((k) => k.kind === f.linkScreen)
@@ -438,6 +446,7 @@ export function ContentEditorModal({
             />
             <TextField
               label="Duration (seconds)"
+              required={isVideo}
               inputMode="numeric"
               value={f.durationSec}
               onChange={(e) => set('durationSec', e.target.value)}
@@ -490,6 +499,7 @@ export function ContentEditorModal({
             <div className="grid gap-3 sm:grid-cols-3">
               <Select
                 label="Content language"
+                required
                 options={LANGS.map((l) => ({ value: l.code, label: l.label }))}
                 value={f.language}
                 onChange={(e) => set('language', e.target.value)}

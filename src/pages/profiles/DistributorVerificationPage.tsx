@@ -101,7 +101,7 @@ function ProfileQueue() {
   const tiers = useAsync(() => tiersApi.list(), []);
   const list = useListQuery<VerificationQueueItem>({
     fetcher: (q, signal) => verificationApi.queue({ status: 'PENDING_VERIFICATION', ...q }, signal),
-    defaultSort: { sortBy: 'submittedAt', sortOrder: 'asc' },
+    defaultSort: { sortBy: 'submittedAt', sortOrder: 'desc' },
     defaultLimit: 20,
     filterKeys: PROFILE_FILTERS,
   });
@@ -236,7 +236,7 @@ const CHANGE_FILTERS = ['status'] as const;
 function ChangeRequestQueue() {
   const list = useListQuery<ChangeRequest>({
     fetcher: (q, signal) => changeRequestsApi.list({ status: 'PENDING', ...q }, signal),
-    defaultSort: { sortBy: 'createdAt', sortOrder: 'asc' },
+    defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
     defaultLimit: 20,
     filterKeys: CHANGE_FILTERS,
   });

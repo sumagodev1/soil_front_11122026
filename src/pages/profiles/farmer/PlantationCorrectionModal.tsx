@@ -203,6 +203,7 @@ export function PlantationCorrectionModal({
           </p>
           <TextField
             label="Plantation date"
+            required
             type="date"
             max={maxDate}
             value={date}
@@ -214,6 +215,7 @@ export function PlantationCorrectionModal({
             <div>
               <Select
                 label="Crop"
+                required
                 value={cropId}
                 onChange={(e) => {
                   setCropId(e.target.value);
@@ -238,6 +240,7 @@ export function PlantationCorrectionModal({
           {variety === OTHER && (
             <TextField
               label="Variety name"
+              required
               maxLength={VARIETY_MAX}
               value={varietyText}
               onChange={(e) => setVarietyText(e.target.value)}
@@ -247,6 +250,7 @@ export function PlantationCorrectionModal({
           {errors.change && <p className="text-sm text-red-600">{errors.change}</p>}
           <TextArea
             label="Reason"
+            required
             rows={3}
             maxLength={REASON_MAX}
             value={reason}

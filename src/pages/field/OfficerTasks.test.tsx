@@ -226,7 +226,7 @@ describe('<OfficerTasksPage>', () => {
     renderAt();
     const row = (await screen.findByText('Visit Wagholi farmers')).closest('tr')!;
     expect(list).toHaveBeenCalledWith(
-      expect.objectContaining({ sortBy: 'endAt', sortOrder: 'desc', page: 1, limit: 20 }),
+      expect.objectContaining({ sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 20 }),
       expect.anything(),
     );
     expect(within(row).getByText('Asha Patil')).toBeInTheDocument();
@@ -291,7 +291,7 @@ describe('<OfficerTasksPage>', () => {
     await screen.findByText('Visit Wagholi farmers');
     await user.click(screen.getByRole('button', { name: /Export/ }));
     await user.click(screen.getByRole('menuitem', { name: 'Excel (.xlsx)' }));
-    expect(exportTasks).toHaveBeenCalledWith(expect.objectContaining({ source: 'ADMIN_ASSIGNED', sortBy: 'endAt' }), 'xlsx');
+    expect(exportTasks).toHaveBeenCalledWith(expect.objectContaining({ source: 'ADMIN_ASSIGNED', sortBy: 'createdAt' }), 'xlsx');
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Export downloaded'));
   });
 
@@ -530,6 +530,30 @@ describe('<OfficerTaskFormModal> (create)', () => {
     await user.click(within(form).getByRole('button', { name: 'Create task' }));
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Task assigned to 2 officers.'));
     expect(screen.queryByRole('dialog', { name: 'Create officer task' })).not.toBeInTheDocument();
+  });
+
+  it('after Create Task the list goes back to page 1, newest first, so the new task is the top row', async () => {
+    const user = userEvent.setup();
+    const router = renderAt('/field/officer-tasks?page=2&sortBy=endAt&sortOrder=asc');
+    await screen.findByText('Visit Wagholi farmers');
+    expect(lastQuery()).toMatchObject({ page: 2, sortBy: 'endAt', sortOrder: 'asc' });
+
+    await user.click(screen.getByRole('button', { name: /Create Task/ }));
+    const form = await screen.findByRole('dialog', { name: 'Create officer task' });
+    await user.type(within(form).getByLabelText('Title'), 'Collect soil samples');
+    await user.type(within(form).getByLabelText('Description'), 'Collect 5 samples per village.');
+    fireEvent.change(within(form).getByLabelText('Start date and time'), { target: { value: inHours(1) } });
+    fireEvent.change(within(form).getByLabelText('End date and time'), { target: { value: inHours(26) } });
+    await waitFor(() => expect(within(within(form).getByLabelText('Priority')).getByRole('option', { name: 'High' })).toBeInTheDocument());
+    await user.selectOptions(within(form).getByLabelText('Priority'), 'p1');
+    await user.selectOptions(within(form).getByLabelText('Category'), 'c1');
+    await waitFor(() => expect(within(form).getByRole('checkbox', { name: /Asha Patil/ })).toBeInTheDocument());
+    await user.click(within(form).getByRole('checkbox', { name: /Asha Patil/ }));
+    await user.click(within(form).getByRole('button', { name: 'Create task' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Create officer task' })).not.toBeInTheDocument());
+
+    await waitFor(() => expect(lastQuery()).toMatchObject({ page: 1, sortBy: 'createdAt', sortOrder: 'desc' }));
+    expect(router.state.location.search).toBe('');
   });
 
   it('By Position / District: 0 matching officers blocks Save', async () => {

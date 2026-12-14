@@ -55,6 +55,7 @@ function renderBell() {
       { path: '/', element: <NotificationBell /> },
       { path: '/support/tickets', element: <NotificationBell /> },
       { path: '/support/distributor-queries', element: <NotificationBell /> },
+      { path: '/profiles/farmers/:id', element: <NotificationBell /> },
     ],
     { initialEntries: ['/'] },
   );
@@ -102,6 +103,9 @@ describe('deepLinkPath', () => {
     expect(deepLinkPath({ screen: 'REPORT_EXPORT', params: { exportId: 'x4', app: 'admin' } })).toBeNull();
     expect(deepLinkPath({ screen: 'REPORT_EXPORT', params: { exportId: 'x5' } })).toBeNull();
     expect(deepLinkPath({ screen: 'REPORT_EXPORT', params: { app: 'farmer' } })).toBeNull();
+    expect(deepLinkPath({ screen: 'FARMER', params: { farmerId: 'f 1' } })).toBe('/profiles/farmers/f%201');
+    expect(deepLinkPath({ screen: 'FARMER', params: { ticketId: 't1' } })).toBeNull();
+    expect(deepLinkPath({ screen: 'FARMER' })).toBeNull();
     expect(deepLinkPath({ screen: 'ORDER', params: { invoiceId: 'i1' } })).toBeNull();
     expect(deepLinkPath({ screen: 'INVOICE' })).toBeNull();
     expect(deepLinkPath({ screen: 'SUPPORT_TICKET' })).toBeNull();
@@ -172,6 +176,25 @@ describe('<NotificationBell>', () => {
     expect(markRead).toHaveBeenCalledWith('n2');
     await waitFor(() => expect(router.state.location.pathname).toBe('/support/distributor-queries'));
     expect(router.state.location.search).toBe('?open=q1');
+  });
+
+  it('a Farmer App assignment change opens the farmer record', async () => {
+    const user = userEvent.setup();
+    const farmerNote: AdminNotification = {
+      ...ticketNote,
+      id: 'n4',
+      type: 'FARMER_ASSIGNMENT_CHANGED_ADMIN',
+      title: 'FRM-000001 changed Distributor',
+      message: 'Ganesh Pawar (FRM-000001) changed their Distributor from Old Agro to Green Agro in the Farmer App.',
+      deepLink: { screen: 'FARMER', params: { farmerId: 'f1' } },
+    };
+    list.mockResolvedValue({ data: [farmerNote], meta: { page: 1, limit: 10, total: 1, totalPages: 1 } });
+    unreadCount.mockResolvedValue({ count: 1 });
+    const router = renderBell();
+    await user.click(await waitFor(() => bell(1)));
+    await user.click(await screen.findByRole('button', { name: /FRM-000001 changed Distributor/ }));
+    expect(markRead).toHaveBeenCalledWith('n4');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/profiles/farmers/f1'));
   });
 
   it('Mark all read clears the count and the unread dots', async () => {

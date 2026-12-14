@@ -42,7 +42,7 @@ const { LocationsPage } = await import('./LocationsPage');
 
 function renderPage() {
   const router = createMemoryRouter([{ path: '/masters/locations', element: <LocationsPage /> }], {
-    initialEntries: ['/masters/locations'],
+    initialEntries: ['/masters/locations?view=tree'],
   });
   render(<RouterProvider router={router} />);
 }

@@ -29,6 +29,12 @@ export function ExportsPanel({ app, refreshKey }: { app: ReportApp; refreshKey: 
   const [params, setParams] = useSearchParams();
   const exportId = params.get('export');
   const [page, setPage] = useState(1);
+  // A new export is the newest: back to page 1, where it is on top.
+  const [seenKey, setSeenKey] = useState(refreshKey);
+  if (seenKey !== refreshKey) {
+    setSeenKey(refreshKey);
+    setPage(1);
+  }
   const [rows, setRows] = useState<ReportExport[] | null>(null);
   const [meta, setMeta] = useState<PaginationMeta | null>(null);
   const [loading, setLoading] = useState(true);

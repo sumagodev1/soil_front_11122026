@@ -22,7 +22,9 @@ import { toast } from '@/components/feedback/toast';
 import { useCan } from '@/features/access/useCan';
 import { useAsync } from '@/hooks/useAsync';
 import { useListQuery } from '@/hooks/useListQuery';
+import { cn } from '@/lib/cn';
 import { formatDateTime } from '@/lib/format';
+import { REQUIRED_MARK } from '@/lib/requiredMark';
 import {
   AreaListPicker,
   cleanMobile,
@@ -56,6 +58,11 @@ export function OfficersPage() {
   const designations = useAsync(() => designationsApi.list(), []);
 
   const [editing, setEditing] = useState<Officer | 'new' | null>(null);
+  /** After a create: back to page 1 in the default (newest first) order, so the new record shows at the top. */
+  const showNewest = () => {
+    setParams({ page: 1, sortBy: 'createdAt', sortOrder: 'desc' });
+    reload();
+  };
   const [linking, setLinking] = useState<Officer | null>(null);
   const [acting, setActing] = useState<{ o: Officer; action: StatusAction } | null>(null);
   const [deleting, setDeleting] = useState<Officer | null>(null);
@@ -273,7 +280,7 @@ export function OfficersPage() {
         }
       />
 
-      <OfficerFormModal officer={editing} onClose={() => setEditing(null)} onSaved={reload} />
+      <OfficerFormModal officer={editing} onClose={() => setEditing(null)} onSaved={editing === 'new' ? showNewest : reload} />
       <LinkUserModal
         open={!!linking}
         roleCode="OFFICER"
@@ -445,7 +452,7 @@ function OfficerFormModal({ officer, onClose, onSaved }: { officer: Officer | 'n
             {photoUrl && <img src={photoUrl} alt="Officer photo" className="size-full object-cover" />}
           </div>
           <div>
-            <label className="text-sm font-medium text-slate-700" htmlFor="officer-photo">
+            <label className={cn('text-sm font-medium text-slate-700', REQUIRED_MARK)} htmlFor="officer-photo">
               Photo
             </label>
             <input
@@ -477,6 +484,7 @@ function OfficerFormModal({ officer, onClose, onSaved }: { officer: Officer | 'n
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             label="Employee ID"
+            required
             value={employeeId}
             onChange={(e) => setEmployeeId(e.target.value)}
             error={errors.employeeId}
@@ -484,6 +492,7 @@ function OfficerFormModal({ officer, onClose, onSaved }: { officer: Officer | 'n
           />
           <TextField
             label="Date of birth"
+            required
             type="date"
             max={adultCutoff()}
             value={dateOfBirth}
@@ -492,6 +501,7 @@ function OfficerFormModal({ officer, onClose, onSaved }: { officer: Officer | 'n
           />
           <TextField
             label="First name"
+            required
             value={firstName}
             onChange={(e) => setFirstName(e.target.value)}
             error={errors.firstName}
@@ -500,6 +510,7 @@ function OfficerFormModal({ officer, onClose, onSaved }: { officer: Officer | 'n
           <TextField label="Last name (optional)" value={lastName} onChange={(e) => setLastName(e.target.value)} maxLength={100} />
           <TextField
             label="Mobile"
+            required
             inputMode="tel"
             value={mobile}
             onChange={(e) => setMobile(e.target.value)}
@@ -525,6 +536,7 @@ function OfficerFormModal({ officer, onClose, onSaved }: { officer: Officer | 'n
         </div>
         <TextArea
           label="Address"
+          required
           rows={2}
           value={address}
           onChange={(e) => setAddress(e.target.value)}

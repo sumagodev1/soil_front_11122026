@@ -42,7 +42,7 @@ export function SupportTicketsPage() {
       badRange(q.from as string | undefined, q.to as string | undefined)
         ? Promise.resolve({ data: [] })
         : supportTicketsApi.list(q, signal),
-    defaultSort: { sortBy: 'lastMessageAt', sortOrder: 'desc' },
+    defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
     defaultLimit: 20,
     filterKeys: FILTERS,
   });

@@ -21,6 +21,8 @@ import { RecognitionDetailModal } from './RecognitionDetailModal';
 import { RecognitionFormModal } from './RecognitionFormModal';
 import { NO_RECOGNITION_ACCESS, RECOGNITION_CATEGORIES, RECOGNITION_CATEGORY_LABEL } from './visitParts';
 
+/** Default list order: the most recently sent recognition first. */
+const NEWEST_FIRST = { sortBy: 'sentAt', sortOrder: 'desc' } as const;
 const FILTERS = ['category', 'officerId', 'from', 'to'] as const;
 
 /**
@@ -33,7 +35,7 @@ export function RecognitionPage() {
   const list = useListQuery<Recognition>({
     fetcher: (q, signal) =>
       badRange(q.from as string | undefined, q.to as string | undefined) ? Promise.resolve({ data: [] }) : recognitionsApi.list(q, signal),
-    defaultSort: { sortBy: 'sentAt', sortOrder: 'desc' },
+    defaultSort: NEWEST_FIRST,
     defaultLimit: 20,
     filterKeys: FILTERS,
   });
@@ -177,6 +179,8 @@ export function RecognitionPage() {
         onClose={() => setSending(false)}
         onSent={(r) => {
           setSending(false);
+          // Page 1 in the default newest-first order, so the new recognition is the top row.
+          setParams({ page: 1, ...NEWEST_FIRST });
           reload();
           if (canView) setOpenId(r.id);
         }}

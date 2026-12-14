@@ -89,6 +89,7 @@ function RemarksBox({ d, what }: { d: Decision; what: string }) {
     <div className="rounded-xl border border-red-200 bg-red-50/40 p-4">
       <TextArea
         label="Reason for rejection"
+        required
         data-autofocus
         value={d.remarks}
         onChange={(e) => d.setRemarks(e.target.value)}

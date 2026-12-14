@@ -172,7 +172,7 @@ describe('<OfficerDistributorMappingPage>', () => {
     expect(await within(left).findByText('Wagholi Krushi')).toBeInTheDocument();
     expect(within(left).getByText('Suspended')).toBeInTheDocument();
     expect(within(left).getByText('Assigned to this officer (2)')).toBeInTheDocument();
-    expect(assignedCalls()[0]![0]).toMatchObject({ officerId: 'o1', accountStatus: 'ALL', sortBy: 'businessName', sortOrder: 'asc' });
+    expect(assignedCalls()[0]![0]).toMatchObject({ officerId: 'o1', accountStatus: 'ALL', sortBy: 'mappedAt', sortOrder: 'desc' });
     expect(searchCalls()[0]![0]).not.toHaveProperty('accountStatus');
     const right = panel('Find distributors');
     const otherRow = (await within(right).findByText('Haveli Agro')).closest('tr')!;

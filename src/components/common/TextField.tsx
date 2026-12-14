@@ -1,6 +1,7 @@
 import { forwardRef, useId, useState, type ComponentType, type InputHTMLAttributes } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { REQUIRED_MARK } from '@/lib/requiredMark';
 
 interface Props extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -13,7 +14,7 @@ interface Props extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export const TextField = forwardRef<HTMLInputElement, Props>(function TextField(
-  { label, error, hint, type = 'text', className, id, icon: Icon, hideLabel = false, ...rest },
+  { label, error, hint, type = 'text', className, id, icon: Icon, hideLabel = false, required, ...rest },
   ref,
 ) {
   const autoId = useId();
@@ -23,7 +24,10 @@ export const TextField = forwardRef<HTMLInputElement, Props>(function TextField(
 
   return (
     <div className={className}>
-      <label htmlFor={inputId} className={hideLabel ? 'sr-only' : 'mb-1 block text-sm font-medium text-slate-700'}>
+      <label
+        htmlFor={inputId}
+        className={cn(hideLabel ? 'sr-only' : 'mb-1 block text-sm font-medium text-slate-700', required && !hideLabel && REQUIRED_MARK)}
+      >
         {label}
       </label>
       <div className="relative">
@@ -37,6 +41,7 @@ export const TextField = forwardRef<HTMLInputElement, Props>(function TextField(
           id={inputId}
           type={isPassword && reveal ? 'text' : type}
           aria-invalid={!!error || undefined}
+          aria-required={required || undefined}
           aria-describedby={error ? `${inputId}-err` : hint ? `${inputId}-hint` : undefined}
           className={cn(
             'block w-full rounded-lg border bg-white px-3 py-2 text-sm shadow-xs outline-none transition',

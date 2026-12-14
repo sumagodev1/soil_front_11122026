@@ -335,6 +335,7 @@ function PublishModal({
         {askApply && (
           <Select
             label="Existing plantations on the current version"
+            required
             placeholder="Choose"
             options={[
               { value: 'no', label: 'Keep their current schedule' },

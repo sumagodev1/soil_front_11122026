@@ -37,6 +37,7 @@ const NotificationsPage = lazyPage(() => import('@/pages/engagement/Notification
 const NotificationTemplatesPage = lazyPage(() => import('@/pages/engagement/NotificationTemplatesPage'), 'NotificationTemplatesPage');
 const MasterListsPage = lazyPage(() => import('@/pages/masters/MasterListsPage'), 'MasterListsPage');
 const SettingsPage = lazyPage(() => import('@/pages/masters/SettingsPage'), 'SettingsPage');
+const OfficerFieldPermissionsPage = lazyPage(() => import('@/pages/masters/OfficerFieldPermissionsPage'), 'OfficerFieldPermissionsPage');
 const OfficersPage = lazyPage(() => import('@/pages/profiles/OfficersPage'), 'OfficersPage');
 const DistributorsPage = lazyPage(() => import('@/pages/profiles/DistributorsPage'), 'DistributorsPage');
 const FarmersPage = lazyPage(() => import('@/pages/profiles/FarmersPage'), 'FarmersPage');
@@ -168,6 +169,7 @@ export const router = createBrowserRouter([
               },
               { path: '/masters/lists', element: guarded('masters:list', <MasterListsPage />) },
               { path: '/masters/settings', element: guarded('settings:view', <SettingsPage />) },
+              { path: '/masters/officer-field-permissions', element: guarded('masters:list', <OfficerFieldPermissionsPage />) },
               { path: '/profiles/officers', element: guarded('officers:list', <OfficersPage />) },
               { path: '/profiles/distributors', element: guarded('distributors:list', <DistributorsPage />) },
               { path: '/profiles/farmers', element: guarded('farmers:list', <FarmersPage />) },

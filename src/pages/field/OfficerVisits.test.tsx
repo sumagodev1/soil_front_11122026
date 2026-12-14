@@ -300,14 +300,14 @@ describe('<OfficerVisitsPage> visits tab', () => {
 });
 
 describe('<OfficerVisitsPage> assigned tab', () => {
-  it('switches tab with a clean URL, lists assigned visits (due date asc) and filters them', async () => {
+  it('switches tab with a clean URL, lists assigned visits (newest assigned first) and filters them', async () => {
     const user = userEvent.setup();
     const router = renderAt('/field/officer-visits?visitType=EXISTING_FARMER');
     await screen.findByText('Ramesh Jadhav');
     await user.click(screen.getByRole('tab', { name: 'Assigned Visits' }));
     expect(router.state.location.search).toBe('?tab=assigned');
     const row = (await screen.findByText('Check the drip irrigation set-up.', {}, { timeout: 2000 })).closest('tr')!;
-    expect(assignedList).toHaveBeenCalledWith(expect.objectContaining({ sortBy: 'dueDate', sortOrder: 'asc' }), expect.anything());
+    expect(assignedList).toHaveBeenCalledWith(expect.objectContaining({ sortBy: 'assignedAt', sortOrder: 'desc' }), expect.anything());
     expect(lastAssignedQuery()).not.toHaveProperty('visitType');
     expect(within(row).getByText('Assigned')).toBeInTheDocument();
 
@@ -394,6 +394,26 @@ describe('Assign Visit', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Assign Visit' }));
     expect(await within(dialog).findByText('Choose an open enquiry of the selected officer.')).toBeInTheDocument();
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ officerId: 'of1', farmerId: null, enquiryId: 'en1' }));
+  });
+
+  it('saved on the Assigned tab: back to page 1, newest assigned first, so the new visit is the top row', async () => {
+    const user = userEvent.setup();
+    const router = renderAt('/field/officer-visits?tab=assigned&page=2&sortBy=dueDate&sortOrder=asc');
+    await screen.findByText('Check the drip irrigation set-up.', {}, { timeout: 2000 });
+    expect(lastAssignedQuery()).toMatchObject({ page: 2, sortBy: 'dueDate', sortOrder: 'asc' });
+
+    await user.click(screen.getByRole('button', { name: /Assign Visit/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Assign Visit' });
+    await waitFor(() => expect(within(dialog).getByRole('option', { name: /Vikas Shinde/ })).toBeInTheDocument());
+    await user.selectOptions(within(dialog).getByLabelText('Officer'), 'of2');
+    await user.click(await within(dialog).findByRole('button', { name: /Ramesh Jadhav/ }));
+    fireEvent.change(within(dialog).getByLabelText('Due date'), { target: { value: '2099-01-01' } });
+    await user.type(within(dialog).getByLabelText('Instructions'), 'Check the drip irrigation.');
+    await user.click(within(dialog).getByRole('button', { name: 'Assign Visit' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await waitFor(() => expect(lastAssignedQuery()).toMatchObject({ page: 1, sortBy: 'assignedAt', sortOrder: 'desc' }));
+    expect(router.state.location.search).toBe('?tab=assigned');
   });
 });
 

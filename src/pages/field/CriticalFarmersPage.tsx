@@ -21,6 +21,8 @@ import { CriticalFarmerFormModal } from './CriticalFarmerFormModal';
 import { criticalFarmerColumns, PriorityOfficerFilter } from './criticalFarmerParts';
 import { FOLLOW_UP_STATUS_LABEL, FOLLOW_UP_STATUSES, NO_CRITICAL_FARMER_ACCESS, NO_OFFICER, PRIORITY_LABEL } from './visitParts';
 
+/** Default list order: the most recently marked farmer first. */
+const NEWEST_FIRST = { sortBy: 'markedAt', sortOrder: 'desc' } as const;
 const FILTERS = ['priority', 'followUpStatus', 'officerId', 'locationId', 'from', 'to'] as const;
 const PRIORITY_FILTER: FarmerPriority[] = ['CRITICAL', 'HIGH', 'NORMAL'];
 
@@ -49,7 +51,7 @@ export function CriticalFarmersPage() {
       badRange(q.from as string | undefined, q.to as string | undefined)
         ? Promise.resolve({ data: [] })
         : criticalFarmersApi.list(q, signal),
-    defaultSort: { sortBy: 'lastActivityAt', sortOrder: 'desc' },
+    defaultSort: NEWEST_FIRST,
     defaultLimit: 20,
     filterKeys: FILTERS,
   });
@@ -186,6 +188,8 @@ export function CriticalFarmersPage() {
         current={null}
         onClose={() => setMarking(false)}
         onSaved={(detail) => {
+          // Page 1 in the default newest-first order, so the newly marked farmer is the top row.
+          setParams({ page: 1, ...NEWEST_FIRST });
           changed();
           if (canView) setOpenId(detail.farmerId);
         }}

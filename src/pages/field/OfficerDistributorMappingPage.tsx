@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { ArrowRight, X } from 'lucide-react';
 import { toApiError } from '@/api/errors';
@@ -366,7 +366,10 @@ function useReloadOn(version: number, reload: () => void) {
   }, [version, reload]);
 }
 
-/** Left: the distributors currently assigned to the officer (every account status). */
+/** Default order of the assigned list: the most recently mapped distributor first. */
+const MAPPED_NEWEST_FIRST = { sortBy: 'mappedAt', sortOrder: 'desc' } as const;
+
+/** Left: the distributors currently assigned to the officer (every account status), newest mapping first. */
 function AssignedPanel({
   officerId,
   version,
@@ -388,11 +391,18 @@ function AssignedPanel({
 }) {
   const list = useListQuery<MappingRow>({
     fetcher: (q, signal) => officerMappingApi.list({ ...q, officerId, accountStatus: 'ALL' }, signal),
-    defaultSort: { sortBy: 'businessName', sortOrder: 'asc' },
+    defaultSort: MAPPED_NEWEST_FIRST,
     defaultLimit: 20,
     syncUrl: false,
   });
-  useReloadOn(version, list.reload);
+  // After a change: page 1 in the default newest-first order, so a newly mapped distributor is the top row.
+  const toNewest = useRef(() => {});
+  toNewest.current = () => {
+    list.setParams({ page: 1, ...MAPPED_NEWEST_FIRST });
+    list.reload();
+  };
+  const showNewest = useCallback(() => toNewest.current(), []);
+  useReloadOn(version, showNewest);
 
   const columns = useMemo<Column<MappingRow>[]>(
     () => [

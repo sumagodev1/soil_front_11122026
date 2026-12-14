@@ -303,6 +303,7 @@ export function QueryDetailModal({
               <form className="mt-4 space-y-2" onSubmit={sendReply} noValidate>
                 <TextArea
                   label="Reply to the distributor"
+                  required
                   rows={4}
                   maxLength={REPLY_MAX}
                   value={body}

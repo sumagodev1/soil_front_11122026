@@ -335,6 +335,7 @@ export function RemarkForm({
     <form className="space-y-2" onSubmit={submit} noValidate>
       <TextArea
         label={label}
+        required
         rows={3}
         maxLength={REMARK_MAX}
         value={body}

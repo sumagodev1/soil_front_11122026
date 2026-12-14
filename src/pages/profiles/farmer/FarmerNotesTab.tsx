@@ -73,6 +73,7 @@ function AddNote({ farmerId, onAdded }: { farmerId: string; onAdded: (n: Private
     <form onSubmit={onSubmit} noValidate className="space-y-2">
       <TextArea
         label="New note"
+        required
         rows={3}
         maxLength={NOTE_MAX}
         value={body}
@@ -140,6 +141,7 @@ function NoteItem({
           />
           <TextArea
             label="Edit note"
+            required
             rows={4}
             maxLength={NOTE_MAX}
             value={body}

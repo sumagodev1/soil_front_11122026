@@ -32,7 +32,8 @@ export function MasterListsPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const values = useAsync(
-    () => mastersApi.list(type, { ...(search ? { search } : {}), ...(status ? { status } : {}) }),
+    // Newest first in the table; the apps and dropdowns keep the "Order in lists".
+    () => mastersApi.list(type, { sort: 'newest', ...(search ? { search } : {}), ...(status ? { status } : {}) }),
     [type, search, status],
     !!type,
   );
@@ -252,7 +253,14 @@ function MasterValueModal({
     >
       <form id="master-value-form" onSubmit={onSubmit} noValidate className="space-y-4">
         {error && <Alert tone="error">{error}</Alert>}
-        <TextField label="Name (English)" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} maxLength={50} />
+        <TextField
+          label="Name (English)"
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          error={errors.name}
+          maxLength={50}
+        />
         <TextField label="Marathi name (optional)" lang="mr" value={mr} onChange={(e) => setMr(e.target.value)} maxLength={100} />
         <TextField
           label="Hindi name (optional)"

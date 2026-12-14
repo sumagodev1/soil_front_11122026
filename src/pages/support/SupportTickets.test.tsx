@@ -192,11 +192,11 @@ beforeEach(() => {
 });
 
 describe('<SupportTicketsPage>', () => {
-  it('loads by last update, shows the count chips and the rows with the Repeated badge', async () => {
+  it('loads newest first, shows the count chips and the rows with the Repeated badge', async () => {
     renderAt(<SupportTicketsPage />);
     expect(await screen.findByText(repeated.ticketNo)).toBeInTheDocument();
     expect(list).toHaveBeenCalledWith(
-      expect.objectContaining({ sortBy: 'lastMessageAt', sortOrder: 'desc', page: 1, limit: 20 }),
+      expect.objectContaining({ sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 20 }),
       expect.anything(),
     );
     expect(lastQuery()).not.toHaveProperty('status');
@@ -311,7 +311,7 @@ describe('<SupportTicketsPage>', () => {
     await user.selectOptions(screen.getByLabelText('Route'), 'OFFICER');
     await user.click(screen.getByRole('button', { name: /Export CSV/ }));
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Export downloaded'));
-    expect(exportCsv).toHaveBeenCalledWith({ route: 'OFFICER', sortBy: 'lastMessageAt', sortOrder: 'desc' });
+    expect(exportCsv).toHaveBeenCalledWith({ route: 'OFFICER', sortBy: 'createdAt', sortOrder: 'desc' });
     expect(click).toHaveBeenCalledTimes(1);
     expect(click.mock.contexts[0]).toHaveProperty('download', expect.stringMatching(/^support-tickets-\d{8}\.csv$/));
 
@@ -680,7 +680,7 @@ describe('<RepeatedComplaintsPage>', () => {
   it('loads the repeated queue with the repeat and earlier ticket counts; no request type or repeated filter', async () => {
     renderAt(<RepeatedComplaintsPage />);
     expect(await screen.findByText(repeated.ticketNo)).toBeInTheDocument();
-    expect(repeatedList).toHaveBeenCalledWith(expect.objectContaining({ sortBy: 'lastMessageAt', sortOrder: 'desc' }), expect.anything());
+    expect(repeatedList).toHaveBeenCalledWith(expect.objectContaining({ sortBy: 'createdAt', sortOrder: 'desc' }), expect.anything());
     expect(repeatedList.mock.calls[0]![0]).not.toHaveProperty('status');
     expect(list).not.toHaveBeenCalled();
     expect(screen.getByRole('columnheader', { name: 'Times raised' })).toBeInTheDocument();
@@ -711,7 +711,7 @@ describe('<RepeatedComplaintsPage>', () => {
 
     await user.click(screen.getByRole('button', { name: /Export CSV/ }));
     await waitFor(() =>
-      expect(exportCsv).toHaveBeenCalledWith({ status: 'CLOSED', repeated: true, sortBy: 'lastMessageAt', sortOrder: 'desc' }),
+      expect(exportCsv).toHaveBeenCalledWith({ status: 'CLOSED', repeated: true, sortBy: 'createdAt', sortOrder: 'desc' }),
     );
     click.mockRestore();
   });

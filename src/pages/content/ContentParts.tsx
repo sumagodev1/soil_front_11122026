@@ -14,6 +14,7 @@ import { TextArea } from '@/components/common/TextArea';
 import { TextField } from '@/components/common/TextField';
 import { useAsync } from '@/hooks/useAsync';
 import { cn } from '@/lib/cn';
+import { REQUIRED_MARK } from '@/lib/requiredMark';
 import { AreaListPicker } from '@/pages/profiles/ProfileParts';
 
 export const LANGS = [
@@ -98,7 +99,8 @@ export function LangFields({
   return (
     <div className={cn('grid gap-3', multiline ? 'lg:grid-cols-3' : 'sm:grid-cols-3')}>
       {LANGS.map((l) => {
-        const lbl = `${label} (${l.label}${l.code === 'en' && !optionalEn ? '' : ', optional'})`;
+        const required = l.code === 'en' && !optionalEn;
+        const lbl = `${label} (${l.label}${required ? '' : ', optional'})`;
         const v = value[l.code] ?? '';
         return multiline ? (
           <div key={l.code}>
@@ -107,6 +109,7 @@ export function LangFields({
                 refs.current[l.code] = el;
               }}
               label={lbl}
+              required={required}
               rows={8}
               value={v}
               onChange={(e) => onChange({ ...value, [l.code]: e.target.value })}
@@ -133,6 +136,7 @@ export function LangFields({
           <TextField
             key={l.code}
             label={lbl}
+            required={required}
             value={v}
             onChange={(e) => onChange({ ...value, [l.code]: e.target.value })}
             maxLength={max}
@@ -170,7 +174,7 @@ export function FileField({
   const id = `file-${purpose}-${label.replace(/\W+/g, '-')}`;
   return (
     <div>
-      <label htmlFor={id} className="text-sm font-medium text-slate-700">
+      <label htmlFor={id} className={cn('text-sm font-medium text-slate-700', required && REQUIRED_MARK)}>
         {label}
         {!required && <span className="font-normal text-slate-500"> (optional)</span>}
       </label>
@@ -281,7 +285,7 @@ export function AudienceFields({ value, onChange }: { value: AudienceDraft; onCh
   ];
   return (
     <fieldset className="space-y-3">
-      <legend className="mb-1.5 text-sm font-medium text-slate-700">Audience</legend>
+      <legend className={cn('mb-1.5 text-sm font-medium text-slate-700', REQUIRED_MARK)}>Audience</legend>
       <div className="flex flex-wrap gap-1 rounded-xl bg-brand-50 p-1" role="group" aria-label="Audience">
         {modes.map((m) => (
           <button

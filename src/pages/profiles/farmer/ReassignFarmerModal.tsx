@@ -148,6 +148,7 @@ export function ReassignFarmerModal({
             {errors.choice && <p className="text-sm text-red-600">{errors.choice}</p>}
             <TextArea
               label="Reason"
+              required
               rows={3}
               maxLength={REASON_MAX}
               value={reason}

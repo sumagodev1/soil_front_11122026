@@ -15,6 +15,7 @@ import type { AreaRef } from '@/api/profiles.api';
 import { Checkbox } from '@/components/common/Checkbox';
 import { Select } from '@/components/common/Select';
 import { cn } from '@/lib/cn';
+import { REQUIRED_MARK } from '@/lib/requiredMark';
 import { AreaListPicker } from '@/pages/profiles/ProfileParts';
 import { MeetingCandidatePicker } from './MeetingCandidatePicker';
 import { countOf, MEETING_APP_NOUN } from './meetingParts';
@@ -178,7 +179,7 @@ export function MeetingAudienceField({
   return (
     <div className="space-y-3">
       <div>
-        <p className="mb-1.5 text-sm font-medium text-slate-700">Audience</p>
+        <p className={cn('mb-1.5 text-sm font-medium text-slate-700', REQUIRED_MARK)}>Audience</p>
         <div className="flex flex-wrap gap-1 rounded-xl bg-brand-50 p-1" role="group" aria-label="Audience">
           {modes.map((m) => (
             <button
@@ -262,6 +263,7 @@ export function MeetingAudienceField({
       {value.mode === 'SELECTED' && (
         <MeetingCandidatePicker
           multiple
+          required
           app={app}
           label={`Choose ${noun.many}`}
           value={value.profiles}

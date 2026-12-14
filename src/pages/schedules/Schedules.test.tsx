@@ -455,12 +455,12 @@ describe('<ActivityDetailModal>', () => {
 });
 
 describe('<ScheduleAlertsPage>', () => {
-  it('opens with Open + Followed up, oldest first, and sends the filters', async () => {
+  it('opens with Open + Followed up, newest first, and sends the filters', async () => {
     const user = userEvent.setup();
     renderAt(<ScheduleAlertsPage />);
     expect(await screen.findByText('Ganesh Jadhav')).toBeInTheDocument();
     expect(alertsList).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'OPEN,FOLLOWED_UP', sortBy: 'createdAt', sortOrder: 'asc', page: 1, limit: 20 }),
+      expect.objectContaining({ status: 'OPEN,FOLLOWED_UP', sortBy: 'createdAt', sortOrder: 'desc', page: 1, limit: 20 }),
       expect.anything(),
     );
     const status = screen.getByRole('group', { name: 'Status' });

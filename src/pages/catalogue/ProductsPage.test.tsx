@@ -66,6 +66,23 @@ const { ProductsPage } = await import('./ProductsPage');
 describe('<ProductsPage>', () => {
   beforeEach(() => setPrices.mockReset().mockResolvedValue({ product: { ...product, pricingComplete: true }, warnings: [] }));
 
+  it('asks for the newest product first and marks the mandatory fields of New product', async () => {
+    const { productsApi } = await import('@/api/products.api');
+    const user = userEvent.setup();
+    render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <ProductsPage /> }])} />);
+    expect(await screen.findByText('Soil Charger')).toBeInTheDocument();
+    expect(productsApi.list).toHaveBeenCalledWith(
+      expect.objectContaining({ sortBy: 'createdAt', sortOrder: 'desc', page: 1 }),
+      expect.anything(),
+    );
+    await user.click(screen.getByRole('button', { name: /New product/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Product name')).toHaveAttribute('aria-required', 'true');
+    expect(within(dialog).getByLabelText('Category')).toHaveAttribute('aria-required', 'true');
+    expect(within(dialog).getByLabelText('Name in Marathi (optional)')).not.toHaveAttribute('aria-required');
+    expect(within(dialog).getByLabelText('Description')).not.toHaveAttribute('aria-required');
+  });
+
   it('lists a product as pricing incomplete and enters manual tier prices, warning on a low farmer price', async () => {
     const user = userEvent.setup();
     render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <ProductsPage /> }])} />);

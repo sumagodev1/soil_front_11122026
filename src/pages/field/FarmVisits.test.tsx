@@ -408,7 +408,7 @@ describe('<FarmVisitsPage> request tabs', () => {
     expect(router.state.location.search).toBe('?tab=farmer-requests');
 
     expect(screen.getByText('All distributor visits are completely FREE OF COST.')).toBeInTheDocument();
-    expect(requests.list).toHaveBeenCalledWith(expect.objectContaining({ sortBy: 'visitDate', sortOrder: 'desc' }), expect.anything());
+    expect(requests.list).toHaveBeenCalledWith(expect.objectContaining({ sortBy: 'scheduledOn', sortOrder: 'desc' }), expect.anything());
     const row = screen.getByText('Sunita More').closest('tr')!;
     expect(within(row).getByText('Cancelled')).toBeInTheDocument();
     expect(within(row).getByText('Distributor changed')).toBeInTheDocument();

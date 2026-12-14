@@ -96,6 +96,11 @@ export function DistributorsPage() {
   const tiers = useAsync(() => tiersApi.list(), []);
 
   const [editing, setEditing] = useState<Distributor | 'new' | null>(null);
+  /** After a create: back to page 1 in the default (newest first) order, so the new record shows at the top. */
+  const showNewest = () => {
+    setParams({ page: 1, sortBy: 'createdAt', sortOrder: 'desc' });
+    reload();
+  };
   const [linking, setLinking] = useState<Distributor | null>(null);
   const [acting, setActing] = useState<{ d: Distributor; action: StatusAction } | null>(null);
   const [deleting, setDeleting] = useState<Distributor | null>(null);
@@ -347,7 +352,12 @@ export function DistributorsPage() {
         }
       />
 
-      <DistributorFormModal distributor={editing} tiers={tiers.data ?? []} onClose={() => setEditing(null)} onSaved={reload} />
+      <DistributorFormModal
+        distributor={editing}
+        tiers={tiers.data ?? []}
+        onClose={() => setEditing(null)}
+        onSaved={editing === 'new' ? showNewest : reload}
+      />
       <LinkUserModal
         open={!!linking}
         roleCode="DISTRIBUTOR"
@@ -547,6 +557,7 @@ function DistributorFormModal({
         <div className="grid gap-4 sm:grid-cols-2">
           <Select
             label="Tier"
+            required={!editing}
             placeholder="Choose a tier"
             disabled={!!editing}
             options={activeTiers.map((t) => ({ value: t.id, label: `${'— '.repeat(t.depth)}${t.name}` }))}
@@ -566,6 +577,7 @@ function DistributorFormModal({
           ) : (
             <Select
               label="Parent distributor"
+              required={!!tier?.parentId}
               placeholder={
                 tier ? (parentChoices.length ? 'Choose the parent' : 'No active parent at a higher tier') : 'Choose the tier first'
               }
@@ -578,6 +590,7 @@ function DistributorFormModal({
           )}
           <TextField
             label="Business name"
+            required
             value={businessName}
             onChange={(e) => setBusinessName(e.target.value)}
             error={errors.businessName}
@@ -585,6 +598,7 @@ function DistributorFormModal({
           />
           <TextField
             label="Owner name"
+            required
             value={ownerName}
             onChange={(e) => setOwnerName(e.target.value)}
             error={errors.ownerName}
@@ -592,6 +606,7 @@ function DistributorFormModal({
           />
           <TextField
             label="Mobile"
+            required
             inputMode="tel"
             value={mobile}
             onChange={(e) => setMobile(e.target.value)}
@@ -645,6 +660,7 @@ function DistributorFormModal({
         ) : tier ? (
           <AreaListPicker
             label={`Areas (${LEVEL_LABEL[tier.areaLevel]})`}
+            required
             level={tier.areaLevel}
             value={areas}
             onChange={setAreas}

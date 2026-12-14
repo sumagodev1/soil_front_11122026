@@ -152,10 +152,13 @@ export interface UpdateMeetingInput extends MeetingInput {
 export interface MeetingsConfig {
   zoom: {
     mode: ZoomMode;
-    /** All five ZOOM_* variables are set on the server. */
+    /** The three Server-to-Server ZOOM_* variables are set on the server (real meetings). */
     configured: boolean;
-    /** Names of the missing ZOOM_* variables (for the "Zoom not configured – simulated meetings" banner). */
+    /** Names of the missing Server-to-Server ZOOM_* variables (for the "Zoom not configured – simulated meetings" banner). */
     missing: string[];
+    /** ZOOM_SDK_KEY / ZOOM_SDK_SECRET set: the apps join inside the app; otherwise they open the Zoom link. */
+    sdkConfigured?: boolean;
+    sdkMissing?: string[];
   };
   /** Settings → Zoom plan. */
   maxDurationMinutes: number;

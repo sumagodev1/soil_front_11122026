@@ -494,7 +494,7 @@ export const distributorTasksApi = {
   /**
    * distributor_tasks:list. Query: page, limit, search (title), taskTypeId, state (OPEN | CLOSED | CANCELLED),
    * hasOverdue (bool), toReview (bool: at least one report NOT_REVIEWED), distributorId (has a copy), villageId,
-   * from / to (due IST date), sortBy dueAt | createdAt (default dueAt), sortOrder (default desc).
+   * from / to (due IST date), sortBy dueAt | createdAt (default createdAt: newest first), sortOrder (default desc).
    */
   list: (query: Query, signal?: AbortSignal) => api.get<AdminDistributorTask[]>('/distributor-tasks', { params: query, signal }),
   counts: () => one(api.get<DistributorTaskCounts>('/distributor-tasks/counts')),
@@ -554,7 +554,7 @@ export const officerTasksApi = {
    * officer_tasks:list. Query: page, limit, search (title, officer name / code), officerId, designationId, status (comma
    * list of OfficerTaskStatus), source (ADMIN_ASSIGNED | OFFICER_CREATED), priorityId, categoryId, late (bool), batchId,
    * from / to (IST dates: the task's start–end period overlaps the range), sortBy startAt | endAt | createdAt (default
-   * endAt), sortOrder (default desc).
+   * createdAt: newest first), sortOrder (default desc).
    */
   list: (query: Query, signal?: AbortSignal) => api.get<AdminOfficerTask[]>('/officer-tasks', { params: query, signal }),
   counts: () => one(api.get<OfficerTaskCounts>('/officer-tasks/counts')),

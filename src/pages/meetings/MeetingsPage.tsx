@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Plus } from 'lucide-react';
+import { AlertTriangle, Info, Plus } from 'lucide-react';
 import { meetingsApi, type Meeting, type MeetingStatus, type MeetingType } from '@/api/meetings.api';
 import { Button } from '@/components/common/Button';
 import { DataTable, type Column } from '@/components/common/DataTable';
@@ -187,6 +187,17 @@ export function MeetingsPage() {
           </div>
         </div>
       )}
+      {zoom?.mode === 'ZOOM' && zoom.sdkConfigured === false && (
+        <div role="status" className="mb-4 flex gap-2 rounded-lg bg-sky-50 p-3 text-sm text-sky-900 ring-1 ring-sky-200 ring-inset">
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <div>
+            <p className="font-medium">Real Zoom meetings are on. In-app join is off: the mobile apps open the meeting&apos;s Zoom link.</p>
+            <p className="mt-0.5 text-xs">
+              Add {(zoom.sdkMissing ?? []).join(', ') || 'the Meeting SDK keys'} on the server to join inside the apps.
+            </p>
+          </div>
+        </div>
+      )}
 
       <Tabs
         items={MEETING_APPS.map((a) => ({ value: a, label: MEETING_APP_LABEL[a] }))}
@@ -298,7 +309,15 @@ export function MeetingsPage() {
       />
 
       <MeetingDetailModal meetingId={openId} onClose={close} onChanged={reload} />
-      <MeetingFormModal open={formOpen} app={app} onClose={() => setFormOpen(false)} onSaved={() => reload()} />
+      <MeetingFormModal
+        open={formOpen}
+        app={app}
+        onClose={() => setFormOpen(false)}
+        onSaved={() => {
+          setParams({ page: 1 });
+          reload();
+        }}
+      />
     </>
   );
 }

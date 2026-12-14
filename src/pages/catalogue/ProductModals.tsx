@@ -25,6 +25,8 @@ import { TextArea } from '@/components/common/TextArea';
 import { TextField } from '@/components/common/TextField';
 import { toast } from '@/components/feedback/toast';
 import { formatDateTime } from '@/lib/format';
+import { cn } from '@/lib/cn';
+import { REQUIRED_MARK } from '@/lib/requiredMark';
 
 /** Today in India (YYYY-MM-DD): prices take effect today or later. */
 export const todayIst = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
@@ -173,9 +175,17 @@ export function ProductFormModal({
       <form id="product-form" onSubmit={onSubmit} noValidate className="space-y-4">
         {error && <Alert tone="error">{error}</Alert>}
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label="Product name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} maxLength={100} />
+          <TextField
+            label="Product name"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            error={errors.name}
+            maxLength={100}
+          />
           <Select
             label="Category"
+            required
             placeholder={activeCategories.length ? 'Choose a category' : 'Add categories in Masters → Product Category'}
             options={activeCategories.map((c) => ({ value: c.id, label: c.name }))}
             value={categoryId}
@@ -186,7 +196,7 @@ export function ProductFormModal({
           <TextField label="Name in Hindi (optional)" value={nameHi} onChange={(e) => setNameHi(e.target.value)} maxLength={100} />
         </div>
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium text-slate-700">Available for</legend>
+          <legend className={cn('mb-1.5 text-sm font-medium text-slate-700', REQUIRED_MARK)}>Available for</legend>
           <div className="flex gap-6">
             <Checkbox label="Ordering (Distributors)" checked={forOrdering} onChange={(e) => setForOrdering(e.target.checked)} />
             <Checkbox label="Farmer sale" checked={forFarmerSale} onChange={(e) => setForFarmerSale(e.target.checked)} />
@@ -195,12 +205,13 @@ export function ProductFormModal({
         </fieldset>
         {!editing && (
           <fieldset className="space-y-2">
-            <legend className="mb-1 text-sm font-medium text-slate-700">Pack sizes</legend>
+            <legend className={cn('mb-1 text-sm font-medium text-slate-700', REQUIRED_MARK)}>Pack sizes</legend>
             {packs.map((p, i) => (
               <div key={i} className="flex items-start gap-2">
                 <TextField
                   className="w-32"
                   label={`Size ${i + 1}`}
+                  required
                   inputMode="decimal"
                   value={p.sizeValue}
                   onChange={(e) => setPacks((x) => x.map((y, j) => (j === i ? { ...y, sizeValue: e.target.value } : y)))}
@@ -209,6 +220,7 @@ export function ProductFormModal({
                 <Select
                   className="w-32"
                   label="Unit"
+                  required
                   options={PACK_UNITS}
                   value={p.unit}
                   onChange={(e) => setPacks((x) => x.map((y, j) => (j === i ? { ...y, unit: e.target.value as PackUnit } : y)))}
@@ -392,10 +404,18 @@ export function ProductPricesModal({
                   }
                 }}
               >
-                <TextField className="w-20" label="Size" inputMode="decimal" value={newSize} onChange={(e) => setNewSize(e.target.value)} />
+                <TextField
+                  className="w-20"
+                  label="Size"
+                  required
+                  inputMode="decimal"
+                  value={newSize}
+                  onChange={(e) => setNewSize(e.target.value)}
+                />
                 <Select
                   className="w-24"
                   label="Unit"
+                  required
                   options={PACK_UNITS}
                   value={newUnit}
                   onChange={(e) => setNewUnit(e.target.value as PackUnit)}
@@ -534,6 +554,7 @@ function PackPrices({
           <div className="grid gap-3 sm:grid-cols-3">
             <TextField
               label="Effective from"
+              required
               type="date"
               min={todayIst()}
               value={effectiveFrom}
@@ -542,6 +563,7 @@ function PackPrices({
             />
             <TextField
               label="Company / Base price (₹)"
+              required
               inputMode="decimal"
               value={base}
               onChange={(e) => setBase(e.target.value)}
@@ -552,6 +574,7 @@ function PackPrices({
               <TextField
                 key={c.id}
                 label={`${c.label} (₹)`}
+                required
                 inputMode="decimal"
                 value={roles[c.id] ?? ''}
                 onChange={(e) => setRoles((r) => ({ ...r, [c.id]: e.target.value }))}
@@ -560,6 +583,7 @@ function PackPrices({
             ))}
             <TextField
               label="Farmer Selling Price (₹)"
+              required
               inputMode="decimal"
               value={farmer}
               onChange={(e) => setFarmer(e.target.value)}
@@ -569,6 +593,7 @@ function PackPrices({
           {hasPrices && (
             <TextArea
               label="Reason for the change"
+              required
               rows={2}
               value={reason}
               onChange={(e) => setReason(e.target.value)}

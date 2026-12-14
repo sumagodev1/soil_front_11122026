@@ -132,6 +132,7 @@ function AddVideo({ farmerId, onCancel, onAdded }: { farmerId: string; onCancel:
       <form onSubmit={onPreview} noValidate className="flex flex-wrap items-end gap-2">
         <TextField
           label="YouTube link"
+          required
           className="min-w-64 flex-1"
           placeholder="https://www.youtube.com/watch?v=…"
           value={url}
@@ -220,7 +221,14 @@ function VideoCard({
       <div className="space-y-1 p-3">
         {editing ? (
           <form onSubmit={onSubmit} noValidate className="space-y-2">
-            <TextField label="Video title" maxLength={TITLE_MAX} value={title} onChange={(e) => setTitle(e.target.value)} error={error} />
+            <TextField
+              label="Video title"
+              required
+              maxLength={TITLE_MAX}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              error={error}
+            />
             <div className="flex gap-2">
               <Button type="submit" loading={saving}>
                 Save

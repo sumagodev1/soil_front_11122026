@@ -281,7 +281,7 @@ export const criticalFarmersApi = {
   /**
    * critical_farmers:list. Query: page, limit, search (farmer name / code / mobile), priority (comma list; default
    * HIGH,CRITICAL), followUpStatus (comma list), officerId (uuid, or 'none' = No Officer assigned), locationId (farmer's
-   * village in it), from / to (marked IST date), sortBy lastActivityAt | markedAt | priority (default lastActivityAt),
+   * village in it), from / to (marked IST date), sortBy lastActivityAt | markedAt | priority (default markedAt: newest first),
    * sortOrder (default desc).
    */
   list: (query: Query, signal?: AbortSignal) => api.get<CriticalFarmer[]>('/critical-farmers', { params: query, signal }),

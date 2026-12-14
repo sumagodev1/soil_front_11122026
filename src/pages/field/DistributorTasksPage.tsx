@@ -24,6 +24,8 @@ import { DistributorTaskFormModal } from './DistributorTaskFormModal';
 import { countsTitle, VillageFilter } from './distributorTaskParts';
 import { DISTRIBUTOR_TASK_STATE_LABEL, DISTRIBUTOR_TASK_STATES, DistributorTaskStateBadge, NO_DISTRIBUTOR_TASK_ACCESS } from './taskParts';
 
+/** Default list order: the most recently created task first. */
+const NEWEST_FIRST = { sortBy: 'createdAt', sortOrder: 'desc' } as const;
 const FILTERS = ['taskTypeId', 'state', 'hasOverdue', 'toReview', 'distributorId', 'villageId', 'from', 'to'] as const;
 /** Count chips = quick filters (one at a time). */
 const QUICK = [
@@ -49,7 +51,7 @@ export function DistributorTasksPage() {
       badRange(q.from as string | undefined, q.to as string | undefined)
         ? Promise.resolve({ data: [] })
         : distributorTasksApi.list(q, signal),
-    defaultSort: { sortBy: 'dueAt', sortOrder: 'desc' },
+    defaultSort: NEWEST_FIRST,
     defaultLimit: 20,
     filterKeys: FILTERS,
   });
@@ -314,6 +316,8 @@ export function DistributorTasksPage() {
         task={null}
         onClose={() => setCreating(false)}
         onSaved={(taskId) => {
+          // Page 1 in the default newest-first order, so the new task is the top row.
+          setParams({ page: 1, ...NEWEST_FIRST });
           changed();
           if (canView) setOpenId(taskId);
         }}

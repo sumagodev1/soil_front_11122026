@@ -51,10 +51,10 @@ const KEEP = ['tab'];
 /** Filters that mean nothing on the "to process" tab (always Company + Submitted). */
 const ALL_TAB_ONLY = ['status', 'supplierType', 'supplierId'];
 /** An empty sort order removes it from the URL, so the tab's default applies. */
-const RESET_ORDER = '' as unknown as 'asc';
+const RESET_ORDER = '' as unknown as 'desc';
 
 /**
- * Commerce → Orders (Admin Panel DA18). Tabs "Orders to SCT Vedic (to process)" (Company orders waiting, oldest
+ * Commerce → Orders (Admin Panel DA18). Tabs "Orders to SCT Vedic (to process)" (Company orders waiting, newest
  * first; badge = counts.companyToProcess) and "All Orders" (newest first). Filters: date, buyer, supplier, tier,
  * delivery Division, buyer location, status (All Orders), payment mode, search. Export CSV / Excel (orders:export).
  * Rows open OrderDetailModal (orders:view); `?open=<orderId>` (bell / other screens) opens an order.
@@ -72,8 +72,8 @@ export function OrdersPage() {
       if (tab === 'company') for (const k of ALL_TAB_ONLY) delete query[k];
       return ordersApi.list(query, signal);
     },
-    // The "to process" queue: oldest waiting first; All Orders: newest first.
-    defaultSort: { sortBy: 'orderDate', sortOrder: tab === 'company' ? 'asc' : 'desc' },
+    // Both tabs: the newest order first (the column header can still sort oldest first).
+    defaultSort: { sortBy: 'orderDate', sortOrder: 'desc' },
     defaultLimit: 20,
     filterKeys: FILTERS,
   });
